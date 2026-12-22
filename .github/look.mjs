@@ -37,6 +37,8 @@ function layoutProblems() {
     const style = getComputedStyle(part);
     if (part.checkVisibility(seen) && style.position !== "static" && style.backgroundColor !== "rgba(0, 0, 0, 0)" && part.getBoundingClientRect().width < window.innerWidth) pieces.push({ part, label: part.className, box: part.getBoundingClientRect() });
   }
+  const bar = document.querySelector(".preview-bar");
+  pieces.push({ part: bar, label: "the preview bar", box: bar.getBoundingClientRect() });
   pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => {
     if (a.part.contains(b.part) || b.part.contains(a.part)) return;
     const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
@@ -56,6 +58,7 @@ for (const { name, ...screen } of screens) {
     page.on("response", (response) => { if (response.status() >= 400) found.push(`${response.status()} ${response.url()}`); });
     const started = Date.now();
     await page.goto(address + query);
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="preview-bar" style="position:fixed;left:0;right:0;bottom:0;height:32px;z-index:99;background:#18181b"></div>'));
     await page.waitForSelector('body[data-still="done"]', { timeout: 240_000 });
     const picture = await page.screenshot({ timeout: 240_000 });
     const seconds = (Date.now() - started) / 1000;

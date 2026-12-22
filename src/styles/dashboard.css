@@ -5,7 +5,7 @@
 
 .speedo {
   right: 24px;
-  bottom: 84px;
+  bottom: calc(var(--floor) + 60px);
   min-width: 218px;
   padding: 9px 12px 10px;
   border-radius: 4px;
@@ -160,7 +160,7 @@
 .damage-meter[data-severity='critical'] .meter-icon, .damage-meter[data-severity='critical'] .meter-status { color: var(--red); filter: drop-shadow(0 0 6px rgba(255, 90, 74, 0.6)); }
 
 @media (max-width: 760px), (pointer: coarse) {
-  .speedo { top: auto; bottom: 26px; right: max(14px, env(safe-area-inset-right)); min-width: 170px; padding: 10px 12px; gap: 6px; }
+  .speedo { top: auto; bottom: calc(var(--floor) + 20px); right: max(14px, env(safe-area-inset-right)); min-width: 170px; padding: 10px 12px; gap: 6px; }
   .telemetry-top { gap: 10px; padding-bottom: 5px; }
   .gear-badge { width: 38px; min-height: 38px; }
   .gear-caption { display: none; }
