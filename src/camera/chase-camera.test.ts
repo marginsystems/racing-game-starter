@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { createCar } from '../../sim/car.ts';
+import { buildTrack, DUSK_CIRCUIT } from '../../sim/track.ts';
+import { CHASE, ChaseCamera } from './chase-camera.ts';
+
+const track = buildTrack(DUSK_CIRCUIT);
+const DT = 1 / 60;
+
+function settledCamera(car: ReturnType<typeof createCar>): { rig: ChaseCamera; camera: THREE.PerspectiveCamera } {
+  const rig = new ChaseCamera();
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
+  rig.setMode('chase', car);
+  for (let i = 0; i < 90; i++) rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  return { rig, camera };
+}
+
+test('defaults to far chase view at the expected follow distance', () => {
+  const car = createCar(track);
+  const { camera } = settledCamera(car);
+  const offset = Math.hypot(camera.position.x - car.x, camera.position.z - car.z);
+  const expected = CHASE.distance + CHASE.farExtraDistance;
+  assert.ok(Math.abs(offset - expected) < 0.15, `offset ${offset} vs ${expected}`);
+});
+
+test('low-speed and reverse turns swing the chase camera more calmly than high-speed turns', () => {
+  const slowCar = createCar(track);
+  slowCar.yaw = 0;
+  const slow = settledCamera(slowCar);
+  slowCar.yaw = 0.6;
+  slowCar.speed = 3;
+  slowCar.forwardSpeed = -3;
+  slowCar.vx = -Math.sin(0.6) * 3;
+  slowCar.vz = -Math.cos(0.6) * 3;
+  slow.rig.update(slow.camera, slowCar, slowCar.x, slowCar.z, slowCar.yaw, 0.1);
+  const slowAngle = Math.atan2(slowCar.x - slow.camera.position.x, slowCar.z - slow.camera.position.z);
+
+  const fastCar = createCar(track);
+  fastCar.yaw = 0;
+  const fast = settledCamera(fastCar);
+  fastCar.yaw = 0.6;
+  fastCar.speed = 35;
+  fastCar.forwardSpeed = 35;
+  fastCar.vx = Math.sin(0.6) * 35;
+  fastCar.vz = Math.cos(0.6) * 35;
+  fast.rig.update(fast.camera, fastCar, fastCar.x, fastCar.z, fastCar.yaw, 0.1);
+  const fastAngle = Math.atan2(fastCar.x - fast.camera.position.x, fastCar.z - fast.camera.position.z);
+
+  assert.ok(Math.abs(slowAngle) < Math.abs(fastAngle) * 0.65, `slow ${slowAngle} vs fast ${fastAngle}`);
+});
+
+test('drifting shifts the camera look direction toward the slide direction and confinement lifts the camera', () => {
+  const car = createCar(track);
+  car.x = 0;
+  car.z = 0;
+  car.yaw = 0;
+  const straight = settledCamera(car);
+  const straightDir = new THREE.Vector3();
+  straight.camera.getWorldDirection(straightDir);
+
+  const driftCar = createCar(track);
+  driftCar.x = 0;
+  driftCar.z = 0;
+  driftCar.yaw = 0;
+  driftCar.drifting = true;
+  driftCar.speed = 25;
+  driftCar.forwardSpeed = 20;
+  driftCar.slip = 0.6;
+  driftCar.vx = 15;
+  driftCar.vz = 20;
+  const drifting = settledCamera(driftCar);
+  const driftDir = new THREE.Vector3();
+  drifting.camera.getWorldDirection(driftDir);
+  assert.ok(driftDir.x > straightDir.x + 0.1, `expected drift look right: ${driftDir.x} vs ${straightDir.x}`);
+
+  const baseY = drifting.camera.position.y;
+  drifting.rig.confine = () => 2;
+  for (let i = 0; i < 45; i++) drifting.rig.update(drifting.camera, driftCar, driftCar.x, driftCar.z, driftCar.yaw, DT);
+  assert.ok(drifting.camera.position.y > baseY + 0.6, `expected lift above ${baseY}, got ${drifting.camera.position.y}`);
+});
+
+test('upshifting and nitrous ignition inject a momentary FOV and distance punch', () => {
+  const car = createCar(track);
+  car.speed = 34;
+  car.forwardSpeed = 34;
+  car.vz = 34;
+  car.gear = 2;
+  car.longAccel = 5;
+  const { rig, camera } = settledCamera(car);
+  const steadyFov = camera.fov;
+  const steadyDist = Math.hypot(camera.position.x - car.x, camera.position.z - car.z);
+
+  car.gear = 3;
+  for (let i = 0; i < 3; i++) rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  assert.ok(camera.fov > steadyFov + 0.15, `expected upshift FOV punch: ${camera.fov} vs ${steadyFov}`);
+  const shiftDist = Math.hypot(camera.position.x - car.x, camera.position.z - car.z);
+  assert.ok(shiftDist > steadyDist + 0.02, `expected upshift distance punch: ${shiftDist} vs ${steadyDist}`);
+
+  car.boosting = true;
+  for (let i = 0; i < 4; i++) rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  const boostSurgeFov = camera.fov;
+  assert.ok(boostSurgeFov > steadyFov + 1.5, `expected nitrous surge FOV: ${boostSurgeFov} vs ${steadyFov}`);
+});
+
+test('high-speed cornering shifts the chase camera slightly toward the outside of the turn', () => {
+  const straightCar = createCar(track);
+  straightCar.x = 0;
+  straightCar.z = 0;
+  straightCar.yaw = 0;
+  straightCar.speed = 36;
+  straightCar.forwardSpeed = 36;
+  straightCar.vz = 36;
+  const straight = settledCamera(straightCar);
+
+  const leftCar = createCar(track);
+  leftCar.x = 0;
+  leftCar.z = 0;
+  leftCar.yaw = 0;
+  leftCar.speed = 36;
+  leftCar.forwardSpeed = 36;
+  leftCar.vz = 36;
+  leftCar.latAccel = 14;
+  const leftTurn = settledCamera(leftCar);
+
+  assert.ok(leftTurn.camera.position.x < straight.camera.position.x - 0.15, `expected outside-right camera offset: ${leftTurn.camera.position.x} vs ${straight.camera.position.x}`);
+});
+
+test('switching directly to chase before the first update snaps behind the car instead of blending from origin', () => {
+  const car = createCar(track);
+  car.x = 120;
+  car.z = -80;
+  car.yaw = 0;
+  const rig = new ChaseCamera();
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
+  rig.setMode('chase', car);
+  rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  const expected = CHASE.distance + CHASE.farExtraDistance;
+  const offset = Math.hypot(camera.position.x - car.x, camera.position.z - car.z);
+  assert.ok(Math.abs(offset - expected) < 0.25, `expected immediate chase offset ${expected}, got ${offset}`);
+  assert.ok(camera.position.y > CHASE.height, `expected elevated chase camera, got y=${camera.position.y}`);
+});
+
+test('nitro ignition shakes once per press, including a quick second press', () => {
+  const car = createCar(track);
+  const { rig, camera } = settledCamera(car);
+  const pulses: number[] = [];
+  const shake = rig.shake.bind(rig);
+  rig.shake = (amount) => { pulses.push(amount); shake(amount); };
+  for (const boosting of [false, true, true, true, false, true]) {
+    car.boosting = boosting;
+    rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  }
+  assert.deepEqual(pulses, [CHASE.boostShake, CHASE.boostShake]);
+});
+
+test('turn anticipation leads the aim without swinging the rig or tugging while reversing', () => {
+  const car = createCar(track);
+  car.yaw = 0;
+  car.speed = 20;
+  car.forwardSpeed = 20;
+  car.vz = 20;
+  const straight = settledCamera(car);
+  car.yawRate = 2;
+  const right = settledCamera(car);
+  car.yawRate = -2;
+  const left = settledCamera(car);
+  const direction = ({ camera }: typeof straight): number => camera.getWorldDirection(new THREE.Vector3()).x;
+  assert.deepEqual(right.camera.position, straight.camera.position);
+  assert.deepEqual(left.camera.position, straight.camera.position);
+  assert.ok(direction(right) > 0.065 && direction(right) < 0.11);
+  assert.ok(Math.abs(direction(right) + direction(left)) < 1e-8);
+  car.forwardSpeed = -8;
+  car.vz = -8;
+  assert.ok(Math.abs(direction(settledCamera(car))) < 1e-8);
+});
+
+test('respawning during the orbit blend frames the new spawn immediately', () => {
+  const car = createCar(track);
+  const rig = new ChaseCamera();
+  const camera = new THREE.PerspectiveCamera();
+  rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  rig.setMode('chase', car);
+  rig.shake(1);
+  car.x += 200;
+  car.z -= 140;
+  car.yaw = Math.PI / 2;
+  rig.snapAfterRespawn(car);
+  rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  assert.ok(Math.abs(car.x - camera.position.x - CHASE.distance - CHASE.farExtraDistance) < 1e-8);
+  assert.ok(Math.abs(car.z - camera.position.z) < 1e-8);
+});
+
+test('far chase stays behind the coupe and eases into acceleration without cutting views', () => {
+  const car = createCar(track);
+  car.yaw = 0;
+  const { camera, rig } = settledCamera(car);
+  assert.ok(car.z - camera.position.z >= 7);
+  const initial = camera.fov;
+  car.speed = car.forwardSpeed = car.vz = 50;
+  car.longAccel = 10;
+  car.boosting = true;
+  rig.update(camera, car, car.x, car.z, 0, DT);
+  assert.ok(camera.fov > initial && camera.fov < initial + 1.2);
+  for (let i = 0; i < 120; i++) {
+    rig.update(camera, car, car.x, car.z, 0, DT);
+    assert.ok(car.z - camera.position.z > 6.95);
+  }
+  assert.ok(camera.fov > initial + 7 && camera.fov < initial + 13);
+});

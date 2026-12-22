@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { LuminosityHighPassShader } from 'three/examples/jsm/shaders/LuminosityHighPassShader.js';
+import { QUALITY_TIERS } from './quality.ts';
+import { edgeBlur, barrelStrength, BLOOM_FINITE_GUARD, BLOOM_TEXEL_READ, createLensShader, finiteChannel, finiteRgb, guardedHighPass, HDR_CEILING, LENS_DROPS, LENS_SPEED_LINES, SPEED_LINES, speedLineStrength } from './lens-pass.ts';
+import { speedLines } from './quality/speed-lines.ts';
+
+test('the bloom high pass drops non-finite pixels and caps bright ones before it blurs them', () => {
+  const guarded = guardedHighPass(LuminosityHighPassShader.fragmentShader);
+  assert.ok(guarded.includes(`${BLOOM_TEXEL_READ}\n${BLOOM_FINITE_GUARD}`));
+  assert.ok(BLOOM_FINITE_GUARD.includes(finiteRgb('texel')) && BLOOM_FINITE_GUARD.includes(HDR_CEILING.toFixed(1)));
+  assert.equal(guardedHighPass(guarded), guarded);
+});
+
+test('the finite guard is a plain comparison, so it holds on drivers where isnan and isinf do nothing', () => {
+  const guard = finiteChannel('c.r', 16);
+  assert.equal(guard, '( c.r >= 0.0 ? min( c.r, 16.0 ) : 0.0 )');
+  assert.ok(!finiteRgb('c').includes('isnan') && !finiteRgb('c').includes('isinf'));
+  const evaluate = (value: number): number => (value >= 0 ? Math.min(value, 16) : 0);
+  assert.equal(evaluate(Number.NaN), 0);
+  assert.equal(evaluate(Number.POSITIVE_INFINITY), 16);
+  assert.equal(evaluate(Number.NEGATIVE_INFINITY), 0);
+  assert.equal(evaluate(3), 3);
+});
+
+test('guarding fails loudly if the bloom shader stops reading its input the known way', () => {
+  assert.throws(() => guardedHighPass('void main(){ gl_FragColor = vec4(0.0); }'));
+});
+
+test('every tap of the lens pass goes through the finite guard', () => {
+  const fragment = createLensShader().fragmentShader;
+  const reads = fragment.split('texture2D(tDiffuse').length - 1;
+  assert.equal(reads, 1);
+  assert.ok(fragment.includes(finiteRgb('tap')));
+});
+
+test('speed lines fade in only at high forward speed and respect the quality budget', () => {
+  assert.equal(createLensShader().uniforms[LENS_SPEED_LINES]?.value, 0);
+  for (const speed of [-50, 0, SPEED_LINES.startSpeed]) assert.equal(speedLineStrength(speed, 1), 0);
+  const midway = (SPEED_LINES.startSpeed + SPEED_LINES.fullSpeed) / 2;
+  assert.equal(speedLineStrength(midway, 1), SPEED_LINES.brightness / 2);
+  for (const tier of QUALITY_TIERS) {
+    assert.equal(speedLineStrength(SPEED_LINES.fullSpeed + 50, speedLines(tier)), speedLines(tier) * SPEED_LINES.brightness);
+    if (tier.name === 'Low' || tier.name === 'Minimum') assert.equal(speedLines(tier), 0);
+  }
+});
+
+test('the lens computes its droplet layers only while drops show', () => {
+  const fragment = createLensShader().fragmentShader;
+  const main = fragment.slice(fragment.indexOf('void main(){'));
+  const guard = main.indexOf(`if(${LENS_DROPS} > 0.0){`);
+  const close = main.indexOf('}', guard);
+  const calls = [...main.matchAll(/dropLayer\(vUv/g)].map((match) => match.index ?? -1);
+  assert.ok(guard > 0 && main.indexOf('vec3 drop = vec3(0.0);') < guard);
+  assert.equal(calls.length, 2);
+  for (const at of calls) assert.ok(at > guard && at < close);
+});
+
+test('wide driving lenses bend more gently at parking FOV and stay bounded at boost', () => {
+  assert.ok(barrelStrength(60) < barrelStrength(74));
+  assert.equal(barrelStrength(20), barrelStrength(40));
+  assert.equal(barrelStrength(78), barrelStrength(95));
+  assert.ok(barrelStrength(95) < 0.05);
+});
+
+test('peripheral trails ramp smoothly at road speed and cap at full nitro', () => {
+  for (const speed of [-40, 0, 16]) assert.equal(edgeBlur(speed, true), 0);
+  assert.ok(edgeBlur(30, false) > 0);
+  assert.ok(edgeBlur(30, false) < edgeBlur(45, false));
+  assert.ok(edgeBlur(45, false) < edgeBlur(45, true));
+  assert.equal(edgeBlur(56, true), edgeBlur(100, true));
+  assert.ok(edgeBlur(100, true) <= 0.02);
+});

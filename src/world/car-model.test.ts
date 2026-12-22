@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { CAR_LOOK, shouldTriggerBackfire } from './car-model.ts';
+import { EXHAUST_OUTLET_NAMES } from './exhaust-backfire.ts';
+
+const glb = readFileSync(new URL('../../public/models/strada.glb', import.meta.url));
+const { nodes, scenes, materials }: {
+  nodes: { name: string; children?: number[]; translation?: number[] }[];
+  scenes: { nodes: number[] }[];
+  meshes: { primitives: { material: number }[] }[];
+  materials: { name: string; emissiveTexture?: object; pbrMetallicRoughness?: { baseColorTexture?: object; metallicRoughnessTexture?: object } }[];
+} = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+
+test('the shipped widebody provides both exhaust outlet markers', () => {
+  const rootNames = scenes[0]?.nodes.map((index) => nodes[index]?.name);
+  for (const name of EXHAUST_OUTLET_NAMES) assert.ok(rootNames?.includes(name), name);
+});
+
+test('the Strada has independent wheel pivots, a wider rear track and larger rears', () => {
+  const pivots = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].map(name => {
+    const pivot = nodes.find(node => node.name === name);
+    assert.ok(pivot?.children?.some(i => nodes[i]?.name === name + '_Spin'));
+    assert.ok(pivot?.translation);
+    return pivot.translation;
+  });
+  const [front, rear] = [pivots[1], pivots[3]];
+  assert.ok(front && rear);
+  assert.ok(Number(rear[0]) > Number(front[0]));
+  assert.ok(Number(rear[1]) > Number(front[1]));
+  assert.ok(Math.abs(Number(front[2]) - Number(rear[2]) - 2.65) < 0.001);
+  assert.ok(materials.some(m => m.name === 'Glass'));
+  assert.equal(nodes.some(node => node.name === 'HatchPivot'), false);
+});
+
+test('shouldTriggerBackfire fires on high-speed throttle upshifts and high-RPM throttle lifts only', () => {
+  assert.equal(shouldTriggerBackfire(2, 1, 0.9, 0.9, 0.8, CAR_LOOK.backfireMinSpeed + 6), true);
+  assert.equal(shouldTriggerBackfire(2, 1, 0.2, 0.2, 0.8, CAR_LOOK.backfireMinSpeed + 6), false);
+  assert.equal(shouldTriggerBackfire(2, 1, 0.9, 0.9, 0.8, CAR_LOOK.backfireMinSpeed - 2), false);
+  assert.equal(shouldTriggerBackfire(3, 3, 0.05, 0.9, CAR_LOOK.backfireLiftRpm + 0.1, CAR_LOOK.backfireMinSpeed + 8), true);
+  assert.equal(shouldTriggerBackfire(3, 3, 0.05, 0.9, CAR_LOOK.backfireLiftRpm - 0.2, CAR_LOOK.backfireMinSpeed + 8), false);
+  assert.equal(shouldTriggerBackfire(3, 3, 0.8, 0.8, 0.9, CAR_LOOK.backfireMinSpeed + 8), false);
+});
+
+test('every finish on the car has a colour and a roughness map', () => {
+  for (const material of materials) {
+    assert.ok(material.pbrMetallicRoughness?.baseColorTexture, material.name);
+    assert.ok(material.pbrMetallicRoughness.metallicRoughnessTexture, material.name);
+  }
+});
+
+test('the widebody retains the credited donor, intact hood, four rim sets and a glazed V10', () => {
+  const doc = JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+  assert.match(doc.asset.copyright,/SDC PERFORMANCE/);
+  assert.match(doc.asset.copyright,/creativecommons.org\/licenses\/by\/4.0/);
+  assert.ok(nodes.some(n => n.name === 'Powertrain'));
+  assert.ok(nodes.some(n => n.name === 'HoodSkin'));
+  assert.ok(materials.some(m => m.name === 'EngineGlass'));
+  for (const wheel of nodes.filter(n => n.name.endsWith('_Spin'))) {
+    assert.ok(wheel.children?.some(i => nodes[i]?.name.startsWith('Forging')));
+  }
+  for (const outlet of nodes.filter(n => n.name.startsWith('Exhaust'))) {
+    assert.ok(outlet.translation && Math.abs(Number(outlet.translation[0]))>0.65 && Number(outlet.translation[2]) < -2);
+  }
+});
