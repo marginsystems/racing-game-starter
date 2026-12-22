@@ -149,6 +149,10 @@ export class ChaseCamera {
     return next;
   }
 
+  get settled(): boolean {
+    return this.blend >= 1;
+  }
+
   setMode(mode: CameraMode, car: CarState): void {
     if (mode === this.mode) return;
     this.mode = mode;

@@ -1,0 +1,71 @@
+import { chromium } from "playwright";
+import { writeFileSync } from "node:fs";
+
+const [, , address, pictures, look, menuLimit] = process.argv;
+const desktop = { name: "desktop", viewport: { width: 1440, height: 900 } };
+const screens = menuLimit ? [desktop] : [
+  desktop,
+  { name: "side-panel", viewport: { width: 330, height: 760 } },
+  { name: "phone", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  { name: "small-phone", viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true },
+  { name: "phone-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
+];
+const scenes = menuLimit ? { menu: "?mute=1" } : { menu: "?mute=1", race: "?mute=1&capture=drift&still=1" };
+const problems = [];
+
+function layoutProblems() {
+  const seen = { opacityProperty: true, visibilityProperty: true };
+  const shown = [...document.querySelectorAll("#hud *")].filter((part) => part.checkVisibility(seen));
+  const found = [];
+  const pieces = [];
+  if (document.documentElement.scrollWidth > window.innerWidth) found.push("the page scrolls sideways");
+  for (const part of shown) {
+    const words = [...part.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== "");
+    if (words.length === 0 && part.tagName !== "BUTTON") continue;
+    const box = part.getBoundingClientRect();
+    const label = `${part.className || part.tagName} "${part.textContent.trim().slice(0, 30)}"`;
+    const range = document.createRange();
+    range.selectNodeContents(part);
+    for (const line of words.length > 0 ? range.getClientRects() : []) {
+      if (line.right > box.right + 1 || line.left < box.left - 1) found.push(`${label} is cut off`);
+      if (line.right > window.innerWidth || line.left < 0) found.push(`${label} runs off the page`);
+      pieces.push({ part, label, box: line });
+    }
+    if (part.tagName === "BUTTON") pieces.push({ part, label, box });
+  }
+  for (const part of document.querySelectorAll("#hud > *")) {
+    const style = getComputedStyle(part);
+    if (part.checkVisibility(seen) && style.position !== "static" && style.backgroundColor !== "rgba(0, 0, 0, 0)" && part.getBoundingClientRect().width < window.innerWidth) pieces.push({ part, label: part.className, box: part.getBoundingClientRect() });
+  }
+  pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => {
+    if (a.part.contains(b.part) || b.part.contains(a.part)) return;
+    const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+    const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+    if (across > 2 && down > 4) found.push(`${a.label} and ${b.label} overlap`);
+  }));
+  return [...new Set(found)];
+}
+
+for (const { name, ...screen } of screens) {
+  for (const [scene, query] of Object.entries(scenes)) {
+    const browser = await chromium.launch();
+    const page = await browser.newPage(screen);
+    const found = [];
+    page.on("console", (message) => { if (message.type() === "error") found.push(message.text()); });
+    page.on("pageerror", (error) => found.push(String(error)));
+    page.on("response", (response) => { if (response.status() >= 400) found.push(`${response.status()} ${response.url()}`); });
+    const started = Date.now();
+    await page.goto(address + query);
+    await page.waitForSelector('body[data-still="done"]', { timeout: 240_000 });
+    const picture = await page.screenshot({ timeout: 240_000 });
+    const seconds = (Date.now() - started) / 1000;
+    writeFileSync(`${pictures}/${look}-${name}-${scene}.png`, picture);
+    found.push(...await page.evaluate(layoutProblems));
+    if (menuLimit && seconds > Number(menuLimit)) found.push(`took ${seconds.toFixed(1)}s, more than ${menuLimit}s`);
+    console.log(`${look} ${name} ${scene} ${seconds.toFixed(1)}s: ${found.join("; ") || "nothing wrong"}`);
+    problems.push(...found);
+    await browser.close();
+  }
+}
+
+process.exit(problems.length > 0 ? 1 : 0);

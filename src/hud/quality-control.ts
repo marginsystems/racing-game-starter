@@ -28,6 +28,7 @@ export interface QualityControl {
   readonly choice: QualityChoice;
   onChange(handler: (choice: QualityChoice) => void): void;
   set(choice: QualityChoice): void;
+  force(choice: QualityChoice): void;
   close(): void;
 }
 
@@ -41,6 +42,7 @@ function readStored(storage: Storage | null, tiers: number, fallback: QualityCho
 
 export function createQualityControl(storage: Storage | null, names: readonly string[], fallback: QualityChoice = DEFAULT_QUALITY): QualityControl {
   let choice = readStored(storage, names.length, fallback);
+  let forced: QualityChoice | null = null;
   const handlers: ((choice: QualityChoice) => void)[] = [];
   const element = document.createElement('div');
   element.className = 'quality';
@@ -73,10 +75,12 @@ export function createQualityControl(storage: Storage | null, names: readonly st
   element.append(toggle, panel);
 
   function show(): void {
-    for (const option of options) option.button.classList.toggle('active', option.choice === choice);
+    const shown = forced ?? choice;
+    for (const option of options) option.button.classList.toggle('active', option.choice === shown);
   }
 
   function commit(next: QualityChoice): void {
+    forced = null;
     choice = next;
     try {
       storage?.setItem(QUALITY_STORAGE_KEY, String(next));
@@ -99,9 +103,13 @@ export function createQualityControl(storage: Storage | null, names: readonly st
   return {
     element,
     panel,
-    get choice() { return choice; },
+    get choice() { return forced ?? choice; },
     onChange(handler) { handlers.push(handler); },
     set: commit,
+    force(next) {
+      forced = next;
+      show();
+    },
     close() { element.classList.remove('open'); },
   };
 }

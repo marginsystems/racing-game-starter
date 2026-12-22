@@ -170,5 +170,6 @@
 }
 
 @media (pointer: coarse) {
-  .speedo { left: max(14px, env(safe-area-inset-left)); right: auto; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 106px); top: auto; translate: none; }
+  .speedo { left: max(14px, env(safe-area-inset-left)); right: auto; bottom: var(--above-pedals); min-width: 146px; top: auto; translate: none; }
+  .rpm-meter { display: none; }
 }

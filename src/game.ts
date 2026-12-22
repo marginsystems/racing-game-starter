@@ -9,4 +9,6 @@ export interface GameSettings {
 
 export const GAME: GameSettings = settings;
 
+export const longestWord = (name: string): number => Math.max(1, ...name.split(/\s+/).map((word) => [...word].length));
+
 export const storageKey = (name: string): string => `game.${name}`;

@@ -208,3 +208,14 @@ test('far chase stays behind the coupe and eases into acceleration without cutti
   }
   assert.ok(camera.fov > initial + 7 && camera.fov < initial + 13);
 });
+
+test('the camera counts as settled again only once a change of view has finished', () => {
+  const car = createCar(track);
+  const { rig, camera } = settledCamera(car);
+  assert.equal(rig.settled, true);
+  rig.setMode('orbit', car);
+  rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  assert.equal(rig.settled, false);
+  for (let seconds = 0; seconds < CHASE.blendSeconds; seconds += DT) rig.update(camera, car, car.x, car.z, car.yaw, DT);
+  assert.equal(rig.settled, true);
+});

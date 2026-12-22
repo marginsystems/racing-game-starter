@@ -11,7 +11,7 @@ import { createAudio, MIX } from './audio/audio.ts';
 import { createRadio, currentStation, currentTrack, nextStation, nextTrack, RADIO_STORAGE_KEY, stationDisplay } from './audio/radio.ts';
 import { createSfxVariator, SFX_PACE } from './audio/sfx-variation.ts';
 import { BACKFIRES, BOOST_ENDS, BOOST_STARTS, GEAR_SHIFTS, RADIO_STATICS, TURBO_BLOWOFFS, type ShotSound } from './audio/sounds.ts';
-import { CAPTURE, driftLapInput, captureInput, captureModeOf, captureStartMetres, cruiseInput, stillAsked, stillDone } from './capture-mode.ts';
+import { CAPTURE, driftLapInput, captureInput, captureModeOf, captureStartMetres, cruiseInput, STILL, stillAsked, stillDone } from './capture-mode.ts';
 import { ChaseCamera, chaseViewLabel } from './camera/chase-camera.ts';
 import { Debris } from './fx/debris.ts';
 import { burst, Particles } from './fx/particles.ts';
@@ -21,7 +21,8 @@ import { finishBoot, sceneRevealer } from './hud/boot-flow.ts';
 import { createHud, type GameMode } from './hud/hud.ts';
 import { nextQualityChoice, qualityLabel, type QualityChoice } from './hud/quality-control.ts';
 import { createControls } from './input.ts';
-import { createQualityGovernor, observeFrame, QUALITY_TIERS, setManualLevel, tierAt } from './render/quality.ts';
+import { createQualityGovernor, observeFrame, QUALITY_TIERS, setManualLevel, START_LEVEL, tierAt } from './render/quality.ts';
+import { drawsOnProcessor, rendererName } from './render/graphics-card.ts';
 import { UNREFLECTED_LAYER } from './render/reflection.ts';
 import { createStage } from './render/stage.ts';
 import './styles/hud.css';
@@ -86,7 +87,9 @@ async function boot(): Promise<void> {
 
   const camera = new ChaseCamera();
   const still = stillAsked(window.location.search);
-  const governor = createQualityGovernor();
+  const onProcessor = drawsOnProcessor(rendererName(stage.renderer.getContext()));
+  const drawsOnce = capture === null && (still || onProcessor);
+  const governor = createQualityGovernor(onProcessor ? QUALITY_TIERS.length - 1 : START_LEVEL);
   const point = new THREE.Vector3();
   let mode: GameMode = 'boot';
   let drift = createDriftScore();
@@ -117,7 +120,9 @@ async function boot(): Promise<void> {
     applyQualityTier(stage, active, tierAt(governor.level));
   }
   const chooseQuality = (choice: QualityChoice): void => { setManualLevel(governor, choice === 'auto' ? null : choice); applyQuality(); };
-  chooseQuality(still ? QUALITY_TIERS.length - 1 : hud.quality);
+  const forcedQuality = still || onProcessor ? QUALITY_TIERS.length - 1 : null;
+  if (forcedQuality !== null) hud.forceQuality(forcedQuality);
+  chooseQuality(forcedQuality ?? hud.quality);
   hud.onQuality(chooseQuality);
 
   audio.setVolume(hud.audio.volume, hud.audio.muted);
@@ -389,6 +394,27 @@ async function boot(): Promise<void> {
   let lastFrame = performance.now();
   const firstFrame = lastFrame;
   let framesDrawn = 0;
+  let resting = false;
+
+  const restAtMenu = (): void => {
+    resting = true;
+    let since: number | null = null;
+    const settle = (now: number): void => {
+      if (!resting) return;
+      since ??= now;
+      if (now - since < STILL.seconds * 1000) requestAnimationFrame(settle);
+      else document.body.dataset['still'] = 'done';
+    };
+    requestAnimationFrame(settle);
+  };
+  const wake = (): void => {
+    if (!resting) return;
+    resting = false;
+    delete document.body.dataset['still'];
+    lastFrame = performance.now();
+    requestAnimationFrame(frame);
+  };
+  if (drawsOnce) for (const type of ['click', 'keydown', 'resize'] as const) window.addEventListener(type, wake);
 
   function frame(now: number): void {
     const frameMs = now - lastFrame;
@@ -554,7 +580,11 @@ async function boot(): Promise<void> {
     stage.render(dt);
     revealScene();
     framesDrawn += 1;
-    if (still && stillDone(framesDrawn, (now - firstFrame) / 1000)) {
+    if (drawsOnce && camera.settled && (mode === 'boot' || mode === 'lobby')) {
+      restAtMenu();
+      return;
+    }
+    if (still && capture && stillDone(framesDrawn, (now - firstFrame) / 1000)) {
       document.body.dataset['still'] = 'done';
       return;
     }
@@ -562,7 +592,7 @@ async function boot(): Promise<void> {
   }
 
   await stage.compile(stage.scene).catch((error: unknown) => console.error(error));
-  stage.primeNextFrame();
+  if (!drawsOnce && !onProcessor) stage.primeNextFrame();
   requestAnimationFrame(frame);
 }
 

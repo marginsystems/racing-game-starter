@@ -2,7 +2,7 @@ import { CAR } from '../../sim/car.ts';
 import { formatLapTime } from '../../sim/race.ts';
 import { springEasing, springSeconds, stepSpring, UI_SPRINGS, type SpringState } from '../ui-spring.ts';
 import { QUALITY_TIERS } from '../render/quality.ts';
-import { GAME } from '../game.ts';
+import { GAME, longestWord } from '../game.ts';
 import { createAudioControl, type AudioSetting } from './audio-control.ts';
 import { createHudIcon, type HudIconName } from './icons.ts';
 import { createQualityControl, type QualityChoice } from './quality-control.ts';
@@ -65,6 +65,7 @@ export interface Hud {
   readonly quality: QualityChoice;
   onQuality(handler: (choice: QualityChoice) => void): void;
   setQuality(choice: QualityChoice): void;
+  forceQuality(choice: QualityChoice): void;
   perf(fps: number, quality: string, width: number, height: number): void;
 }
 
@@ -189,6 +190,7 @@ export function createHud(root: HTMLElement, options: HudOptions): Hud {
   }
   const title = make('h1', 'title', GAME.name.toUpperCase());
   if (GAME.name.length > SHORT_TITLE) title.dataset['long'] = '';
+  title.style.setProperty('--word', String(longestWord(GAME.name)));
   lobby.append(title, make('div', 'tagline', GAME.tagline), paintRow, start, keys);
   const curtain = make('div', 'curtain');
 
@@ -400,6 +402,7 @@ export function createHud(root: HTMLElement, options: HudOptions): Hud {
     get quality() { return quality.choice; },
     onQuality(handler) { quality.onChange(handler); },
     setQuality(choice) { quality.set(choice); },
+    forceQuality(choice) { quality.force(choice); },
     perf(fps, quality, width, height) {
       perfFps.textContent = formatPerfFps(fps);
       perfQuality.set(quality);

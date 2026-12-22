@@ -197,8 +197,9 @@ body:not([data-scene='shown']) #game {
 }
 
 .title {
+  --fit: calc(58vw / (var(--word, 8) * 0.72));
   margin: 0;
-  font-size: clamp(56px, 10vw, 148px);
+  font-size: min(clamp(56px, 10vw, 148px), var(--fit));
   line-height: 0.86;
   font-weight: 900;
   font-style: italic;
@@ -212,8 +213,9 @@ body:not([data-scene='shown']) #game {
 }
 
 .title[data-long] {
-  max-width: 7.2em;
-  font-size: clamp(44px, 6vw, 92px);
+  width: min-content;
+  min-width: min(7.2em, 100%);
+  font-size: min(clamp(44px, 6vw, 92px), var(--fit));
   line-height: 0.92;
 }
 
@@ -594,7 +596,7 @@ body:not([data-scene='shown']) #game {
 .radio-icon { width: 13px; height: 13px; color: var(--cyan); filter: drop-shadow(0 0 6px rgba(98, 228, 255, 0.45)); transition: color var(--spring-snappy-ms) var(--spring-snappy), filter var(--spring-snappy-ms) var(--spring-snappy); }
 .radio-station { font: 600 12px/1 var(--display-face); letter-spacing: 0.10em; text-transform: uppercase; color: var(--cyan); }
 .radio-track { font-size: 15px; font-weight: 800; font-style: italic; letter-spacing: 0.03em; color: var(--ink); min-height: 1.2em; }
-.radio-actions { display: flex; gap: 6px; }
+.radio-actions { display: flex; flex: none; gap: 6px; }
 
 .radio-btn {
   display: inline-grid;
@@ -729,7 +731,8 @@ body:not([data-scene='shown']) #game {
   .audio { right: max(14px, env(safe-area-inset-right)); bottom: auto; top: 102px; height: 38px; padding: 0 10px 0 6px; gap: 6px; }
   .volume { width: 72px; }
   .quality-panel { bottom: auto; top: 46px; max-height: calc(100vh - 184px); max-height: calc(100dvh - 184px); overflow-y: auto; transform-origin: right top; transform: translateY(-12px) scale(0.94); }
-  .radio { left: max(14px, env(safe-area-inset-left)); bottom: 26px; min-width: 0; max-width: 152px; box-sizing: border-box; padding: 8px 10px; gap: 8px; }
+  .title { --fit: calc((100vw - 48px) / (var(--word, 8) * 0.86)); }
+  .radio { left: auto; right: max(14px, env(safe-area-inset-right)); bottom: 190px; min-width: 0; max-width: 200px; box-sizing: border-box; padding: 8px 10px; gap: 8px; }
   .radio-meta { min-width: 0; }
   .radio-station { display: none; }
   .radio-track { font-size: 13px; }
@@ -738,8 +741,28 @@ body:not([data-scene='shown']) #game {
 }
 
 @media (pointer: coarse) {
+  .hud { --pedal: min(86px, 21vw); --edge: max(22px, env(safe-area-inset-bottom)); --above-pedals: calc(var(--edge) + var(--pedal) + 14px); }
   .touch { display: block; }
   .perf { display: none; }
-  .touch-cluster.menu { top: 150px; }
-  .radio { left: auto; right: max(14px, env(safe-area-inset-right)); top: auto; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 230px); }
+  .touch-cluster { gap: 8px; }
+  .touch-cluster.steer { left: max(14px, env(safe-area-inset-left)); }
+  .touch-cluster.drive { right: max(14px, env(safe-area-inset-right)); }
+  .touch-button { padding: 0; }
+  .touch-button.big { min-width: 0; width: var(--pedal); height: var(--pedal); }
+  .touch-cluster.menu { left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); }
+  .touch-cluster.menu .touch-button { min-width: 58px; }
+  .radio { bottom: var(--above-pedals); }
+  .radio-track { display: none; }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .hud { --above-pedals: calc(var(--edge) + var(--pedal) + 72px); }
+  .touch-cluster.drive { display: grid; grid-template: 52px var(--pedal) / min(58px, 17vw) var(--pedal); align-items: stretch; }
+  .touch-cluster.drive .touch-button { min-width: 0; height: auto; }
+  .touch-cluster.menu { left: max(14px, env(safe-area-inset-left)); top: 150px; transform: none; }
+  .drift { top: max(26vh, 204px); }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .title { --fit: calc(54vw / (var(--word, 8) * 0.8)); }
 }

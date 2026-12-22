@@ -5,7 +5,8 @@ A 3D night drift racing game on Three.js and TypeScript, built with Vite. It run
 ## Commands
 
 - `npm run build`: checks the types, then writes the site to `dist`. About 10 seconds.
-- `npm test`: every test, a few seconds. Run it after changing `sim/` or anything a test sits next to.
+- `npm test`: every test, about a minute on a small machine. Run it after changing code in `sim/` or `src/`.
+- A change to `game.json` alone (name, tagline, paint, rain) needs neither. In Mergestorm, publish it: publishing runs the build.
 - `npm run dev` or `npm start`: serves the game. `npm start` serves `dist`, so build first.
 
 ## Where things are
@@ -35,10 +36,14 @@ A 3D night drift racing game on Three.js and TypeScript, built with Vite. It run
 
 ## Look at your change
 
-Open the game with `?mute=1` so it stays silent. Two more page options help:
+Open the game with `?mute=1` so it stays silent.
 
-- `?mute=1&still=1` draws the menu at the lowest graphics level, then stops drawing. Wait for `body[data-still="done"]`, then take the picture. A machine without a graphics card draws every frame on the processor, so use this one there, with a small window such as 640 by 400 and a two minute limit.
+A machine without a graphics card draws on the processor, and one frame takes 10 seconds or more. The game notices this by itself: it starts at the lowest graphics level, draws the menu once and rests until a click, a key or a new window size. When `body[data-still="done"]` appears, take the picture. Allow two minutes for each page, and open one page at a time.
+
+- `?mute=1&still=1` draws the menu once on any machine.
 - `?mute=1&capture=drift` starts in a race and drives itself. Add `&still=1` for one picture of the race.
+
+Before this project was packed, the menu and a race were pictured at 1440 and 390 pixels wide, on a small phone and a phone held sideways, in rain and dry, with short and long names: no errors, nothing cut off, nothing overlapping. Look again only after a change to the page or the scene, not after a new name, tagline, paint or rain.
 
 Keep pictures and test scripts out of the project, or in `.scratch`, which git ignores. A picture without a graphics card is dark and rough compared with what players see. Judge the layout and the colours in it, not the smoothness.
 
