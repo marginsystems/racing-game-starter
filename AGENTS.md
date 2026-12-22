@@ -19,7 +19,7 @@ A 3D night drift racing game on Three.js and TypeScript, built with Vite. It run
   - `race.ts`: laps and lap times. `drift-score.ts`: drift points and combos (`DRIFT_SCORE`).
 - `src/main.ts`: starts the game and runs each frame. `src/race-scene.ts` loads the world and the car.
 - `src/input.ts`: keyboard and gamepad. `src/hud/touch-controls.ts`: the phone buttons.
-- `src/hud/hud.ts` and `src/styles/hud.css`: the menu, the panels and the messages on screen. Keep everything at the bottom above `--floor`: a Mergestorm preview puts a 32 pixel bar over the bottom of the page.
+- `src/hud/hud.ts` and `src/styles/hud.css`: the menu, the panels and the messages on screen. Keep everything at the bottom above `--floor`: a Mergestorm preview puts a 32 pixel bar over the bottom of the page. On phones, place everything at the top from `--ceiling`, which stays below the notch.
 - `src/world/car-model.ts`: the car model, its paints (`STOCK_PAINTS`) and lights. `src/world/skyline.ts`, `scenery.ts`, `trees.ts`: the city.
 - `src/camera/chase-camera.ts`: the cameras. `src/fx/`: rain, smoke, skid marks, sparks. `src/audio/`: sounds and the radio.
 - `src/render/`: the renderer, lighting and quality levels.

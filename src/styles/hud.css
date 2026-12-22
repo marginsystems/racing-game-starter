@@ -26,6 +26,7 @@
   --green: #7dffb0;
   --radius: 6px;
   --floor: max(40px, env(safe-area-inset-bottom));
+  --ceiling: max(14px, env(safe-area-inset-top));
   --display-face: 'Barlow Condensed', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
   font-family: 'SF Pro Display', ui-sans-serif, system-ui, -apple-system, 'Helvetica Neue', sans-serif;
 }
@@ -726,12 +727,12 @@ body:not([data-scene='shown']) #game {
   .keys { display: none; }
   .lobby { left: max(18px, env(safe-area-inset-left)); right: max(18px, env(safe-area-inset-right)); bottom: calc(var(--floor) + 20px); }
   .tracks { flex-wrap: wrap; }
-  .lap { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); min-width: 0; padding: 8px 12px; }
-  .score { top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); min-width: 0; padding: 8px 12px; }
+  .lap { top: var(--ceiling); left: max(14px, env(safe-area-inset-left)); min-width: 0; padding: 8px 12px; }
+  .score { top: var(--ceiling); right: max(14px, env(safe-area-inset-right)); min-width: 0; padding: 8px 12px; }
   .lap .now, .score .total { font-size: 22px; }
-  .audio { right: max(14px, env(safe-area-inset-right)); bottom: auto; top: 102px; height: 38px; padding: 0 10px 0 6px; gap: 6px; }
+  .audio { right: max(14px, env(safe-area-inset-right)); bottom: auto; top: calc(var(--ceiling) + 88px); height: 38px; padding: 0 10px 0 6px; gap: 6px; }
   .volume { width: 72px; }
-  .quality-panel { bottom: auto; top: 46px; max-height: calc(100vh - 184px); max-height: calc(100dvh - 184px); overflow-y: auto; transform-origin: right top; transform: translateY(-12px) scale(0.94); }
+  .quality-panel { bottom: auto; top: 46px; max-height: calc(100vh - 170px - var(--ceiling)); max-height: calc(100dvh - 170px - var(--ceiling)); overflow-y: auto; transform-origin: right top; transform: translateY(-12px) scale(0.94); }
   .title { --fit: calc((100vw - 48px) / (var(--word, 8) * 0.86)); }
   .radio { left: auto; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--floor) + 184px); min-width: 0; max-width: 200px; box-sizing: border-box; padding: 8px 10px; gap: 8px; }
   .radio-meta { min-width: 0; }
@@ -751,7 +752,7 @@ body:not([data-scene='shown']) #game {
   .touch-cluster.drive { right: max(14px, env(safe-area-inset-right)); }
   .touch-button { padding: 0; }
   .touch-button.big { min-width: 0; width: var(--pedal); height: var(--pedal); }
-  .touch-cluster.menu { left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); }
+  .touch-cluster.menu { left: 50%; top: var(--ceiling); transform: translateX(-50%); }
   .touch-cluster.menu .touch-button { min-width: 58px; }
   .radio { bottom: var(--above-pedals); }
   .radio-track { display: none; }
@@ -761,8 +762,8 @@ body:not([data-scene='shown']) #game {
   .hud { --above-pedals: calc(var(--floor) + var(--pedal) + 72px); }
   .touch-cluster.drive { display: grid; grid-template: 52px var(--pedal) / min(58px, 17vw) var(--pedal); align-items: stretch; }
   .touch-cluster.drive .touch-button { min-width: 0; height: auto; }
-  .touch-cluster.menu { left: max(14px, env(safe-area-inset-left)); top: 150px; transform: none; }
-  .drift { top: max(26vh, 204px); }
+  .touch-cluster.menu { left: max(14px, env(safe-area-inset-left)); top: calc(var(--ceiling) + 136px); transform: none; }
+  .drift { top: max(26vh, calc(var(--ceiling) + 190px)); }
 }
 
 @media (pointer: coarse) and (orientation: landscape) {

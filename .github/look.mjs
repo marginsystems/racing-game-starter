@@ -9,9 +9,22 @@ const screens = menuLimit ? [desktop] : [
   { name: "phone", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
   { name: "small-phone", viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true },
   { name: "phone-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
+  { name: "phone-notch", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, notch: { top: 47, bottom: 34, left: 0, right: 0 } },
+  { name: "phone-notch-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, notch: { top: 0, bottom: 21, left: 47, right: 47 } },
 ];
+const noNotch = { top: 0, bottom: 0, left: 0, right: 0 };
 const scenes = menuLimit ? { menu: "?mute=1" } : { menu: "?mute=1", race: "?mute=1&capture=drift&still=1" };
 const problems = [];
+
+function coverEdges({ top, bottom, left, right }) {
+  const covers = [
+    ["the bottom edge", `left:0;right:0;bottom:0;height:${Math.max(32, bottom)}px`],
+    ["the notch", `left:0;right:0;top:0;height:${top}px`],
+    ["the notch", `top:0;bottom:0;left:0;width:${left}px`],
+    ["the notch", `top:0;bottom:0;right:0;width:${right}px`],
+  ];
+  for (const [name, place] of covers) document.body.insertAdjacentHTML("beforeend", `<div data-cover="${name}" style="position:fixed;${place};z-index:99;background:#18181b"></div>`);
+}
 
 function layoutProblems() {
   const seen = { opacityProperty: true, visibilityProperty: true };
@@ -37,10 +50,9 @@ function layoutProblems() {
     const style = getComputedStyle(part);
     if (part.checkVisibility(seen) && style.position !== "static" && style.backgroundColor !== "rgba(0, 0, 0, 0)" && part.getBoundingClientRect().width < window.innerWidth) pieces.push({ part, label: part.className, box: part.getBoundingClientRect() });
   }
-  const bar = document.querySelector(".preview-bar");
-  pieces.push({ part: bar, label: "the preview bar", box: bar.getBoundingClientRect() });
+  for (const cover of document.querySelectorAll("[data-cover]")) pieces.push({ part: cover, label: cover.dataset.cover, box: cover.getBoundingClientRect() });
   pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => {
-    if (a.part.contains(b.part) || b.part.contains(a.part)) return;
+    if (a.part.contains(b.part) || b.part.contains(a.part) || (a.part.dataset.cover && b.part.dataset.cover)) return;
     const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
     const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
     if (across > 2 && down > 4) found.push(`${a.label} and ${b.label} overlap`);
@@ -48,17 +60,19 @@ function layoutProblems() {
   return [...new Set(found)];
 }
 
-for (const { name, ...screen } of screens) {
+for (const { name, notch = noNotch, ...screen } of screens) {
   for (const [scene, query] of Object.entries(scenes)) {
     const browser = await chromium.launch();
     const page = await browser.newPage(screen);
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send("Emulation.setSafeAreaInsetsOverride", { insets: notch });
     const found = [];
     page.on("console", (message) => { if (message.type() === "error") found.push(message.text()); });
     page.on("pageerror", (error) => found.push(String(error)));
     page.on("response", (response) => { if (response.status() >= 400) found.push(`${response.status()} ${response.url()}`); });
     const started = Date.now();
     await page.goto(address + query);
-    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="preview-bar" style="position:fixed;left:0;right:0;bottom:0;height:32px;z-index:99;background:#18181b"></div>'));
+    await page.evaluate(coverEdges, notch);
     await page.waitForSelector('body[data-still="done"]', { timeout: 240_000 });
     const picture = await page.screenshot({ timeout: 240_000 });
     const seconds = (Date.now() - started) / 1000;
