@@ -21,6 +21,7 @@ export const MENU_VIEW = {
   fov: 40,
   radius: [7.4, 10.4],
   steps: 4,
+  besideWorth: 1.25,
 } as const;
 
 const RADIANS = Math.PI / 180;
@@ -73,5 +74,5 @@ export function menuShot(menu: ScreenArea | null, aspect: number, turn: number):
   };
   const [beside, above] = menu ? areasBesideMenu(menu) : [WHOLE_SCREEN];
   if (!beside) return shotOf(WHOLE_SCREEN, aspect, turn);
-  return shotOf(above && size(above) < size(beside) ? above : beside, aspect, turn);
+  return shotOf(above && size(above) * MENU_VIEW.besideWorth < size(beside) ? above : beside, aspect, turn);
 }

@@ -13,7 +13,7 @@ import { createRadio, currentStation, currentTrack, nextStation, nextTrack, RADI
 import { createSfxVariator, SFX_PACE } from './audio/sfx-variation.ts';
 import { BACKFIRES, BOOST_ENDS, BOOST_STARTS, GEAR_SHIFTS, RADIO_STATICS, TURBO_BLOWOFFS, type ShotSound } from './audio/sounds.ts';
 import { CAPTURE, createDriftLap, captureInput, captureModeOf, captureEndMetres, captureStartKmh, captureStartMetres, captureView, cruiseInput, STILL, stillAsked, stillDone } from './capture-mode.ts';
-import { ChaseCamera, chaseViewLabel, type ChaseView } from './camera/chase-camera.ts';
+import { CHASE, ChaseCamera, chaseViewLabel, type ChaseView } from './camera/chase-camera.ts';
 import { Debris } from './fx/debris.ts';
 import { burst, Particles } from './fx/particles.ts';
 import { createStorm, stepStorm, STORM } from './fx/storm.ts';
@@ -38,6 +38,7 @@ import { openRaceScenes, type RaceScene, type RaceScenes } from './race-scene.ts
 import { element, readStorage, writeStorage } from './page.ts';
 import { bodyContact, SCRAPE, WallScrape } from './fx/wall-scrape.ts';
 import { CAR_LOOK, CAR_PAINTS, PAINT_STORAGE_KEY, paintById } from './world/car-model.ts';
+import { frontWrecked } from './world/crash-body.ts';
 import { watchLoads } from './world/load-bytes.ts';
 import { radialGlowTexture, smokeTexture } from './world/textures.ts';
 import { between } from './world/random.ts';
@@ -523,7 +524,9 @@ async function boot(): Promise<void> {
     seatCamera();
     if (cameraDt > 0) camera.update(stage.camera, car, drawnAt.x, drawnAt.z, drawnAt.yaw, cameraDt, active.carVisual.root.position.y);
     scenes.cockpit?.update({ steer: car.steer, rpm: car.rpm, speedKmh: car.speed * METRES_PER_SECOND_TO_KMH, boost: car.boost }, dt);
-    scenes.cockpit?.frame(stage.camera.position, active.carVisual.root, camera.boarding);
+    const seen = scenes.cockpit?.frame(stage.camera.position, active.carVisual.root, camera.boarding);
+    const wreckInView = frontWrecked(car.structure) && active.carVisual.localToWorld(0, CHASE.hoodHeight, CHASE.hoodForward, point).distanceTo(stage.camera.position) < CHASE.hoodClearMetres;
+    active.carVisual.showBody((seen?.body ?? true) && !wreckInView);
     stage.rearView.follow(scenes.cockpit?.root.visible ? active.carVisual.root : null);
     stage.camera.updateMatrixWorld();
   }

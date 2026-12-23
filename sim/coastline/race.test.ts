@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createCar } from '../car.ts';
 import { buildTrack, MIDNIGHT_LOOP, sampleAt } from '../track.ts';
 import { createCircuitDrive, raceDrive } from './race.ts';
-import { carSetup, STOCK_CAR, STOCK_POWER } from './garage.ts';
+import { STOCK_CAR } from './garage.ts';
 import { finishCarStep } from './drive.ts';
 
 test('default wet drive matches Coastline 3a77823 through entry, countersteer, grip recovery and boost', () => {

@@ -21,6 +21,7 @@ export const CHASE = {
   turnLookReleaseYaw: 0.26,
   hoodForward: 1.3,
   hoodHeight: 1.06,
+  hoodClearMetres: 0.9,
   hoodLookAhead: 18,
   hoodLookHeight: 0.42,
   hoodFov: 68,

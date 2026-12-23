@@ -1,6 +1,7 @@
 import { GAME, storageKey } from '../game.ts';
 import { softenGlints } from './car-glint.ts';
 import { CHASSIS, wheelAt } from '../../sim/chassis.ts';
+import { bodyworkSwitch } from './bodywork.ts';
 import { articulateBody } from './crash-body.ts';
 import { cockpit, corner } from './coupe.ts';
 import * as THREE from 'three';
@@ -163,6 +164,7 @@ export interface CarVisual {
   setEnvironmentLight(intensity: number): void;
   setReflectionProbe(texture: THREE.Texture | null): void;
   setDaylight(day: number): void;
+  showBody(shown: boolean): void;
   setGlintCeiling(ceiling: number | null): void;
 }
 
@@ -392,6 +394,7 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
       }
     },
     setGlintCeiling,
+    showBody: bodyworkSwitch(root, [beam, ...cones]),
     ...reflections,
     resetRide() {
       resetSuspension(suspension);

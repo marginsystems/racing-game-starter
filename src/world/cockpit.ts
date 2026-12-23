@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp } from '../../sim/math.ts';
-import { CABIN, cabinShows } from '../camera/cabin-view.ts';
+import { CABIN, cabinShows, type CabinShows } from '../camera/cabin-view.ts';
 import { mirrorCoordinates } from '../render/rear-view.ts';
 import { MIRROR_LAYER } from '../render/reflection.ts';
 import { paintById } from './car-model.ts';
@@ -39,7 +39,7 @@ export interface Cockpit {
   update(state: CockpitState, dt: number): void;
   setNight(night: number): void;
   setPaint(id: string): void;
-  frame(eye: THREE.Vector3, car: THREE.Object3D, boarding: boolean): void;
+  frame(eye: THREE.Vector3, car: THREE.Object3D, boarding: boolean): CabinShows;
 }
 
 export const speedNeedle = (units: Units, kmh: number): number => needleAngle(speedIn(units, kmh), speedDial(units).most);
@@ -210,7 +210,7 @@ export async function loadCockpit(rearView: THREE.Texture): Promise<Cockpit> {
       const shows = cabinShows(spot.copy(eye).applyMatrix4(car.matrixWorld).distanceTo(camera), boarding);
       root.visible = shows.cabin;
       if (shell) shell.visible = !shows.body;
-      for (const child of car.children) if (child !== root) child.visible = shows.body;
+      return shows;
     },
   };
 }

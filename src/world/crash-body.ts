@@ -140,6 +140,8 @@ export function isChassisArticulated(frame: Chassis | undefined): boolean {
     || Boolean(debris.nose || debris.tail || debris.left || debris.right || debris.hood);
 }
 
+export const frontWrecked = (frame: Chassis | undefined): boolean => frame !== undefined && (frame.crush.nose > TRIM.hoodCrushStart || Boolean(frame.debris.nose || frame.debris.hood));
+
 export function articulateBody(body: THREE.Object3D, includeFallbackFrame = true, bodyLength = 2.27) {
   const pieces: { tag: Section; mesh: THREE.Mesh }[] = [];
   const geometry = frameGeometry();
