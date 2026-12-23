@@ -71,8 +71,20 @@ test('the share picture gets the address the page was asked at', async () => {
   assert.equal(withOwnAddress(page('share.jpg'), { host: 'night-race.example.app' }), page('https://night-race.example.app/share.jpg'));
   for (const host of ['a"><script>', 'a/b', '', 'a b']) assert.equal(withOwnAddress(page('share.jpg'), { host }), page('share.jpg'));
   for (const other of ['https://cdn.example.com/a.jpg', '//cdn.example.com/a.jpg', 'data:image/png,']) assert.equal(withOwnAddress(page(other), { host: 'a.example.app' }), page(other));
+  assert.equal(withOwnAddress(page('share/red.jpg'), { host: 'example.app' }, '/games/rain/index.html'), page('https://example.app/games/rain/share/red.jpg'));
+  assert.equal(withOwnAddress(page('share/red.jpg'), { host: 'example.app' }, '//elsewhere.example.com/'), page('https://example.app//elsewhere.example.com/share/red.jpg'));
   const served = await get('/shared.html', { 'x-forwarded-host': 'night-race.example.app', 'x-forwarded-proto': 'https', 'accept-encoding': 'br' });
   assert.equal(brotliDecompressSync(served.body).toString(), page('https://night-race.example.app/share.jpg'));
+});
+
+test('a page kept for one address is not reused for another', async () => {
+  const at = (host: string, tag = '') => get('/shared.html', { 'x-forwarded-host': host, 'x-forwarded-proto': 'https', ...(tag ? { 'if-none-match': tag } : {}) });
+  const first = await at('one.example.app');
+  assert.match(first.headers.vary ?? '', /x-forwarded-host/);
+  assert.equal((await at('one.example.app', first.headers.etag)).status, 304);
+  const second = await at('two.example.app', first.headers.etag);
+  assert.equal(second.status, 200);
+  assert.match(second.body.toString(), /https:\/\/two\.example\.app\/share\.jpg/);
 });
 
 test('text is compressed for a browser that takes it, and sound is not', async () => {

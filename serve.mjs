@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -48,13 +49,15 @@ export function encodingFor(header, extension) {
 
 const PLAIN_HOST = /^[a-z0-9.-]+(?::\d+)?$/i;
 const THIS_MACHINE = /^(?:localhost|127\.0\.0\.1)(?::|$)/;
-const OWN_PICTURE = /(<meta property="og:image" content=")(?![a-z]+:|\/\/)(?:\.?\/)?/;
+const OWN_PICTURE = /(<meta property="og:image" content=")(?![a-z]+:|\/\/)([^"]*)/;
 
-export function withOwnAddress(page, headers) {
+export function withOwnAddress(page, headers, path = '/') {
   const host = headers['x-forwarded-host'] ?? headers.host ?? '';
   if (!PLAIN_HOST.test(host)) return page;
   const scheme = headers['x-forwarded-proto'] === 'https' || !THIS_MACHINE.test(host) ? 'https' : 'http';
-  return page.replace(OWN_PICTURE, (_, before) => `${before}${scheme}://${host}/`);
+  const address = new URL(`${scheme}://${host}`);
+  address.pathname = path;
+  return page.replace(OWN_PICTURE, (_, before, picture) => `${before}${new URL(picture, address).href}`);
 }
 
 async function fileAt(root, url) {
@@ -87,17 +90,17 @@ export async function gameServer(folder) {
     const { file, info, path } = found;
     const extension = extname(file);
     const encoding = encodingFor(request.headers['accept-encoding'], extension);
-    const version = `${info.size.toString(36)}-${Math.trunc(info.mtimeMs).toString(36)}`;
+    const page = extension === '.html' ? withOwnAddress(await readFile(file, 'utf8'), request.headers, path) : null;
+    const version = page === null ? `${info.size.toString(36)}-${Math.trunc(info.mtimeMs).toString(36)}` : createHash('sha256').update(page).digest('base64url').slice(0, 22);
     const headers = {
       'content-type': TYPES[extension] ?? 'application/octet-stream',
       'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
       etag: `W/"${version}"`,
-      ...(PACKED.has(extension) ? { vary: 'accept-encoding' } : { 'accept-ranges': 'bytes' }),
+      ...(PACKED.has(extension) ? { vary: page === null ? 'accept-encoding' : 'accept-encoding, x-forwarded-host, x-forwarded-proto' } : { 'accept-ranges': 'bytes' }),
     };
     if (request.headers['if-none-match'] === headers.etag) return response.writeHead(304, headers).end();
-    if (extension === '.html') {
-      const page = Buffer.from(withOwnAddress(await readFile(file, 'utf8'), request.headers));
-      const body = encoding ? await packers[encoding](page) : page;
+    if (page !== null) {
+      const body = encoding ? await packers[encoding](page) : Buffer.from(page);
       return response.writeHead(200, { ...headers, ...(encoding ? { 'content-encoding': encoding } : {}), 'content-length': body.length }).end(request.method === 'HEAD' ? undefined : body);
     }
     if (encoding) {
