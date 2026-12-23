@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -94,6 +94,18 @@ test('nothing outside the built game is served', async () => {
   for (const path of ['/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/link.txt', '/missing.js', '/assets', '/%00', '/%E0%A4%A']) {
     assert.equal((await get(path)).status, 404, path);
   }
+});
+
+test('a file that cannot be read fails alone, and is served once it can be read again', async () => {
+  const file = join(folder, 'dist', 'assets', 'late.js');
+  await writeFile(file, script);
+  await chmod(file, 0);
+  assert.equal((await get('/assets/late.js', { 'accept-encoding': 'br' })).status, 500);
+  assert.equal((await get('/', { 'accept-encoding': 'br' })).status, 200);
+  await chmod(file, 0o644);
+  const served = await get('/assets/late.js', { 'accept-encoding': 'br' });
+  assert.equal(served.status, 200);
+  assert.equal(brotliDecompressSync(served.body).toString(), script);
 });
 
 test('only reading is allowed, and a HEAD request has no body', async () => {
