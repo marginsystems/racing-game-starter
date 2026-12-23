@@ -49,7 +49,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 
 ## How to check a change
 
-- A setting in `game.json`: nothing to check, no test depends on it. Publish it.
+- A setting in `game.json`: run `npm run settings` and publish it. No test needs a change: `src/game.test.ts` only checks that every value is there and can be used.
 - Code: `npm run typecheck`, then the test file beside the file you changed, for example `node --test src/hud/lobby.test.ts`. `npm test` runs everything.
 - The stock car's own numbers (`STOCK_CAR` in `sim/coastline/garage.ts`, `CAR` in `sim/coastline/drive.ts`) are pinned by tests: `sim/car.test.ts`, `sim/circuit-driver.test.ts` and the tests in `sim/coastline/`. If you change that car on purpose, put the new values into those tests by hand.
 
