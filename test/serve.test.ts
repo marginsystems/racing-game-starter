@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { request, type IncomingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { gameServer } from '../serve.mjs';
+
+const script = 'const lap = 1;\n'.repeat(400);
+const song = Buffer.from(Array.from({ length: 1000 }, (_, index) => index % 251));
+let folder = '';
+let server: Awaited<ReturnType<typeof gameServer>>;
+
+const get = (path: string, headers: Record<string, string> = {}, method = 'GET') =>
+  new Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+    const sent = request({ host: '127.0.0.1', port: (server.address() as AddressInfo).port, path, headers, method }, (answer) => {
+      const parts: Buffer[] = [];
+      answer.on('data', (part: Buffer) => parts.push(part));
+      answer.on('end', () => resolve({ status: answer.statusCode ?? 0, headers: answer.headers, body: Buffer.concat(parts) }));
+    });
+    sent.on('error', reject);
+    sent.end();
+  });
+
+before(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'game-'));
+  await mkdir(join(folder, 'dist', 'assets'), { recursive: true });
+  await writeFile(join(folder, 'secret.txt'), 'secret');
+  await writeFile(join(folder, 'dist', 'index.html'), '<title>Game</title>');
+  await writeFile(join(folder, 'dist', 'assets', 'main-1a2b.js'), script);
+  await writeFile(join(folder, 'dist', 'song.ogg'), song);
+  await writeFile(join(folder, 'dist', 'car.glb'), song);
+  await writeFile(join(folder, 'dist', 'empty.bin'), '');
+  await symlink(join(folder, 'secret.txt'), join(folder, 'dist', 'link.txt'));
+  server = await gameServer(join(folder, 'dist'));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+});
+
+after(async () => {
+  server.closeAllConnections();
+  server.close();
+  await rm(folder, { recursive: true, force: true });
+});
+
+test('the page, its script and its models have the right types and cache rules', async () => {
+  const page = await get('/?mute=1');
+  assert.equal(page.status, 200);
+  assert.equal(page.headers['content-type'], 'text/html; charset=utf-8');
+  assert.equal(page.headers['cache-control'], 'no-cache');
+  assert.equal(page.body.toString(), '<title>Game</title>');
+  const main = await get('/assets/main-1a2b.js');
+  assert.equal(main.headers['content-type'], 'text/javascript; charset=utf-8');
+  assert.match(main.headers['cache-control'] ?? '', /immutable/);
+  assert.equal(main.body.toString(), script);
+  assert.equal((await get('/car.glb')).headers['content-type'], 'model/gltf-binary');
+  assert.equal((await get('/empty.bin')).body.length, 0);
+});
+
+test('text is compressed for a browser that takes it, and sound is not', async () => {
+  const small = await get('/assets/main-1a2b.js', { 'accept-encoding': 'gzip, deflate, br' });
+  assert.equal(small.headers['content-encoding'], 'br');
+  assert.equal(small.headers.vary, 'accept-encoding');
+  assert.ok(small.body.length < script.length / 10);
+  assert.equal(brotliDecompressSync(small.body).toString(), script);
+  const older = await get('/assets/main-1a2b.js', { 'accept-encoding': 'gzip, br;q=0' });
+  assert.equal(older.headers['content-encoding'], 'gzip');
+  assert.equal(gunzipSync(older.body).toString(), script);
+  assert.equal((await get('/song.ogg', { 'accept-encoding': 'br' })).headers['content-encoding'], undefined);
+});
+
+test('a sound is served in ranges', async () => {
+  const middle = await get('/song.ogg', { range: 'bytes=10-19' });
+  assert.equal(middle.status, 206);
+  assert.equal(middle.headers['content-range'], 'bytes 10-19/1000');
+  assert.deepEqual(middle.body, song.subarray(10, 20));
+  assert.deepEqual((await get('/song.ogg', { range: 'bytes=990-' })).body, song.subarray(990));
+  assert.deepEqual((await get('/song.ogg', { range: 'bytes=-5' })).body, song.subarray(995));
+  assert.equal((await get('/song.ogg', { range: 'bytes=2000-' })).status, 416);
+  assert.equal((await get('/song.ogg')).body.length, 1000);
+});
+
+test('an unchanged file is not sent again', async () => {
+  const first = await get('/song.ogg');
+  const again = await get('/song.ogg', { 'if-none-match': first.headers.etag ?? '' });
+  assert.equal(again.status, 304);
+  assert.equal(again.body.length, 0);
+});
+
+test('nothing outside the built game is served', async () => {
+  for (const path of ['/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/link.txt', '/missing.js', '/assets', '/%00', '/%E0%A4%A']) {
+    assert.equal((await get(path)).status, 404, path);
+  }
+});
+
+test('only reading is allowed, and a HEAD request has no body', async () => {
+  assert.equal((await get('/', {}, 'POST')).status, 405);
+  const head = await get('/song.ogg', {}, 'HEAD');
+  assert.equal(head.status, 200);
+  assert.equal(head.headers['content-length'], '1000');
+  assert.equal(head.body.length, 0);
+});
