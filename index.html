@@ -14,10 +14,36 @@
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/json" id="game-settings">{}</script>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/src/styles/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/styles/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/styles/hud.css" />
   </head>
   <body>
+    <div id="cover" hidden><img src="share/city-white.jpg" alt="" fetchpriority="high" /></div>
+    <script id="cover-choice">
+      (() => {
+        const cover = document.getElementById('cover'), picture = cover.firstElementChild;
+        const { place, colour, colours = '', ...places } = { ...cover.dataset };
+        const kept = (name) => { try { return localStorage.getItem(`game.${name}`); } catch { return null; } };
+        const track = [new URLSearchParams(location.search).get('track'), kept('track')].find((name) => Object.hasOwn(places, name));
+        const seen = [places[track] ?? place, colours.split(' ').find((name) => name === kept('picture')) ?? colour];
+        if (place && seen.join() !== [place, colour].join()) {
+          cover.dataset.place = seen[0];
+          picture.src = `share/${seen.join('-')}.jpg`;
+        }
+        const show = () => { picture.className = ''; };
+        picture.className = 'waiting';
+        cover.hidden = false;
+        picture.decode().then(show, show);
+      })();
+    </script>
     <canvas id="game"></canvas>
-    <div id="hud"></div>
+    <div id="hud" class="hud" data-mode="boot" data-loading="on">
+      <div class="cover-words">
+        <h1 class="title">%GAME_NAME%</h1>
+        <p class="cover-sign" role="status">Loading<span class="cover-road"></span></p>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

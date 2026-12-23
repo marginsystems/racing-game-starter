@@ -26,7 +26,7 @@ const TYPES = {
   '.mp3': 'audio/mpeg',
   '.woff2': 'font/woff2',
 };
-const PACKED = new Set(['.html', '.js', '.css', '.json', '.txt', '.svg', '.wasm']);
+const PACKED = new Set(['.html', '.js', '.css', '.json', '.txt', '.svg', '.wasm', '.bin', '.glb', '.hdr']);
 const brotli = promisify(brotliCompress);
 const packers = {
   br: (body) => brotli(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }),

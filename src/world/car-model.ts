@@ -51,6 +51,8 @@ export const CAR_PAINTS: readonly CarPaint[] = [GAME_PAINT, ...STOCK_PAINTS.filt
 
 export const PAINT_STORAGE_KEY = storageKey('paint');
 
+export const paintHex = ({ colour }: Pick<CarPaint, 'colour'>): string => `#${colour.toString(16).padStart(6, '0')}`;
+
 export const paintById = (id: string | null): CarPaint => CAR_PAINTS.find((paint) => paint.id === id) ?? GAME_PAINT;
 
 export const CAR_LOOK = {

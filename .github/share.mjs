@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const [, , project, folder, only = "", ...moments] = process.argv;
-const { applySettings, PICTURE_COLOURS, PICTURE_PLACES } = await import(new URL(`file://${project}/settings.mjs`));
+const { applySettings } = await import(new URL(`file://${project}/settings.mjs`));
+const { PICTURE_COLOURS, PICTURE_PLACES } = await import(new URL(`file://${project}/first-screen.mjs`));
 const { gameServer } = await import(new URL(`file://${project}/serve.mjs`));
 const sample = JSON.parse(readFileSync(`${project}/game.json`, "utf8"));
 const start = { city: { track: "city", sky: "night" }, sunset: { track: "city", sky: "sunset" }, mirage: { track: "mirage", sky: "night" } };

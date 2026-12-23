@@ -8,7 +8,7 @@ function setup(load: (id: VenueId) => Promise<void>, warm: () => Promise<void> =
   let current: VenueId = 'city';
   const venue = createVenueChange({
     current: () => current,
-    begin: async () => { log.push('fade out'); },
+    begin: async (id) => { log.push(`fade out for ${id}`); },
     load: async (id) => { await load(id); current = id; log.push(id); },
     warm,
     end: (landed) => { log.push(landed ? 'fade in' : 'failed'); },
@@ -19,7 +19,7 @@ function setup(load: (id: VenueId) => Promise<void>, warm: () => Promise<void> =
 test('the scene fades out before the new course loads and back in after it', async () => {
   const { log, change } = setup(async () => undefined);
   assert.equal(await change('mirage'), true);
-  assert.deepEqual(log, ['fade out', 'mirage', 'fade in']);
+  assert.deepEqual(log, ['fade out for mirage', 'mirage', 'fade in']);
 });
 
 test('the course already shown and a second pick while loading are ignored', async () => {
@@ -28,7 +28,7 @@ test('the course already shown and a second pick while loading are ignored', asy
   const first = change('mirage');
   assert.equal(await change('mirage'), false);
   assert.equal(await first, true);
-  assert.equal(log.filter((line) => line === 'fade out').length, 1);
+  assert.equal(log.filter((line) => line === 'fade out for mirage').length, 1);
 });
 
 test('a failed load brings the scene back and allows another try', async (context) => {
@@ -36,7 +36,7 @@ test('a failed load brings the scene back and allows another try', async (contex
   let fails = true;
   const { log, change } = setup(async () => { if (fails) throw new Error('offline'); });
   assert.equal(await change('mirage'), false);
-  assert.deepEqual(log, ['fade out', 'failed']);
+  assert.deepEqual(log, ['fade out for mirage', 'failed']);
   fails = false;
   assert.equal(await change('mirage'), true);
 });
@@ -45,7 +45,7 @@ test('a course that loaded stays when warming its shaders fails, since they comp
   context.mock.method(console, 'error', () => undefined);
   const { log, change } = setup(async () => undefined, async () => { throw new Error('no parallel compile'); });
   assert.equal(await change('mirage'), true);
-  assert.deepEqual(log, ['fade out', 'mirage', 'fade in']);
+  assert.deepEqual(log, ['fade out for mirage', 'mirage', 'fade in']);
   assert.equal(await change('city'), true);
 });
 

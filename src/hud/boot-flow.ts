@@ -3,21 +3,18 @@ export interface BootWindow {
   addEventListener(type: string, listener: () => void, options?: { once?: boolean; passive?: boolean }): void;
 }
 
-export interface BootHud {
-  setReady(): void;
-}
-
 export interface SceneHost {
   readonly dataset: DOMStringMap;
 }
 
-export function sceneRevealer(host: SceneHost, nextFrame: (show: () => void) => void): () => void {
+export function sceneRevealer(host: SceneHost, nextFrame: (show: () => void) => void, shown: () => void): () => void {
   let asked = false;
   return () => {
     if (asked) return;
     asked = true;
     nextFrame(() => {
       host.dataset['scene'] = 'shown';
+      shown();
     });
   };
 }
@@ -36,12 +33,10 @@ export function isEmbeddedFrame(win: BootWindow): boolean {
 
 export function finishBoot(
   win: BootWindow,
-  hud: BootHud,
   audio: BootAudio,
   enterLobby: () => void,
   captureActive: boolean,
 ): void {
-  hud.setReady();
   if (captureActive || !isEmbeddedFrame(win)) return;
   let unlocked = false;
   const unlockOnce = (): void => {

@@ -38,6 +38,7 @@ before(async () => {
   await writeFile(join(folder, 'dist', 'song.ogg'), song);
   await writeFile(join(folder, 'dist', 'car.glb'), song);
   await writeFile(join(folder, 'dist', 'empty.bin'), '');
+  await writeFile(join(folder, 'dist', 'light.bin'), script);
   await symlink(join(folder, 'secret.txt'), join(folder, 'dist', 'link.txt'));
   server = await gameServer(join(folder, 'dist'));
   server.listen(0, '127.0.0.1');
@@ -99,6 +100,15 @@ test('text is compressed for a browser that takes it, and sound is not', async (
   assert.equal(older.headers['content-encoding'], 'gzip');
   assert.equal(gunzipSync(older.body).toString(), script);
   assert.equal((await get('/song.ogg', { 'accept-encoding': 'br' })).headers['content-encoding'], undefined);
+});
+
+test('models and baked light are compressed too, and unpack to the same bytes', async () => {
+  for (const [path, whole] of [['/light.bin', Buffer.from(script)], ['/car.glb', song]] as const) {
+    const packed = await get(path, { 'accept-encoding': 'br' });
+    assert.equal(packed.headers['content-encoding'], 'br', path);
+    assert.deepEqual(brotliDecompressSync(packed.body), whole, path);
+    assert.deepEqual((await get(path)).body, whole, path);
+  }
 });
 
 test('a sound is served in ranges', async () => {

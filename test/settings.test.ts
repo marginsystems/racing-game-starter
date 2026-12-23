@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { copyFile, link, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { copyFile, link, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { applySettings, PICTURE_COLOURS, PICTURE_PLACES, pictureFor } from '../settings.mjs';
+import { PICTURE_COLOURS, pictureFor } from '../first-screen.mjs';
+import { applySettings } from '../settings.mjs';
 
 const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const settings = { name: 'Neon Drift', tagline: 'One city, one lap', paint: '#19c3d6', rain: true };
@@ -41,29 +42,19 @@ test('a page without a place for the settings is refused', () => {
   assert.throws(() => applySettings('<title>x</title>', settings), /no place for the game settings/);
 });
 
-test('a shared link shows the car in the nearest colour, in the place the game starts', () => {
-  for (const [settings, picture] of [
-    [{ paint: '#d8dde3' }, 'share/city-white.jpg'],
-    [{ paint: '#ff0000', track: 'city', sky: 'night' }, 'share/city-red.jpg'],
-    [{ paint: '#8b0000', sky: 'sunset' }, 'share/sunset-red.jpg'],
-    [{ paint: '#00e5ff', track: 'mirage', sky: 'sunset' }, 'share/mirage-teal.jpg'],
-    [{ paint: '#0a1a80' }, 'share/city-blue.jpg'],
-    [{ paint: '#39ff14' }, 'share/city-green.jpg'],
-    [{ paint: '#FFD700' }, 'share/city-yellow.jpg'],
-    [{ paint: '#000000' }, 'share/city-black.jpg'],
-    [{ paint: '#c0c0c0' }, 'share/city-white.jpg'],
-    [{ paint: '#5b2a86' }, 'share/city-purple.jpg'],
-    [{ paint: '#ff69b4' }, 'share/city-pink.jpg'],
-    [{ paint: '#ff8c00' }, 'share/city-orange.jpg'],
-  ] as const) assert.equal(pictureFor(settings), picture, settings.paint);
-  assert.match(applySettings(page, { ...settings, track: 'mirage' }), /<meta property="og:image" content="share\/mirage-teal\.jpg" \/>/);
+test('a shared link and the first screen show the same picture, for every colour and place', () => {
+  for (const paint of Object.values(PICTURE_COLOURS)) {
+    for (const start of [{ track: 'city', sky: 'night' }, { track: 'city', sky: 'sunset' }, { track: 'mirage', sky: 'night' }]) {
+      const html = applySettings(page, { ...settings, paint, ...start }), picture = pictureFor({ paint, ...start });
+      assert.equal(/<meta property="og:image" content="([^"]*)"/.exec(html)?.[1], picture);
+      assert.equal(/<div id="cover"[^>]* hidden><img src="([^"]*)"/.exec(html)?.[1], picture);
+    }
+  }
 });
 
-test('there is a small picture for every colour and place', async () => {
-  const folder = new URL('../public/share/', import.meta.url);
-  const wanted = PICTURE_PLACES.flatMap((place) => Object.keys(PICTURE_COLOURS).map((colour) => `${place}-${colour}.jpg`));
-  assert.deepEqual((await readdir(folder)).sort(), wanted.sort());
-  for (const name of wanted) assert.ok((await stat(new URL(name, folder))).size < 200_000, name);
+test('the first screen carries the name as the menu writes it', () => {
+  assert.match(applySettings(page, settings), /<h1 class="title" style="--word: 5">NEON DRIFT<\/h1>/);
+  assert.match(applySettings(page, { ...settings, name: 'Tom & Jerry <Night>' }), /<h1 class="title" data-long="on" style="--word: 7">TOM &amp; JERRY &lt;NIGHT&gt;<\/h1>/);
 });
 
 async function packedGame(work: (game: { folder: string; run: () => Promise<unknown>; edit: (file: string) => Promise<void>; renewed: () => Promise<boolean[]> }) => Promise<void>) {
@@ -71,14 +62,14 @@ async function packedGame(work: (game: { folder: string; run: () => Promise<unkn
   const packed = new Date('2026-01-01T00:00:00Z');
   try {
     for (const name of ['src', 'public', 'dist', 'dist/assets', 'node_modules']) await mkdir(join(folder, name));
-    await copyFile(new URL('../settings.mjs', import.meta.url), join(folder, 'settings.mjs'));
+    for (const name of ['settings.mjs', 'first-screen.mjs']) await copyFile(new URL(`../${name}`, import.meta.url), join(folder, name));
     await writeFile(join(folder, 'package.json'), '{}');
     await writeFile(join(folder, 'src/main.ts'), 'export {};');
     await writeFile(join(folder, 'public/car.glb'), 'car');
     await writeFile(join(folder, 'dist/index.html'), page);
     await writeFile(join(folder, 'dist/assets/main.js'), 'main');
     await link(join(folder, 'public/car.glb'), join(folder, 'dist/car.glb'));
-    for (const name of ['src/main.ts', 'public/car.glb', 'dist/index.html', 'dist/assets/main.js', 'dist/assets', 'package.json', 'settings.mjs', 'src', 'public', 'dist']) await utimes(join(folder, name), packed, packed);
+    for (const name of ['src/main.ts', 'public/car.glb', 'dist/index.html', 'dist/assets/main.js', 'dist/assets', 'package.json', 'settings.mjs', 'first-screen.mjs', 'src', 'public', 'dist']) await utimes(join(folder, name), packed, packed);
     await writeFile(join(folder, 'node_modules/.package-lock.json'), '{}');
     await writeFile(join(folder, 'game.json'), JSON.stringify(settings));
     await work({

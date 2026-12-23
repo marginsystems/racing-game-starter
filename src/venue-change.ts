@@ -2,7 +2,7 @@ import type { VenueId } from './world/venue.ts';
 
 export interface VenueChangeSteps {
   current(): VenueId;
-  begin(): Promise<void>;
+  begin(id: VenueId): Promise<void>;
   load(id: VenueId): Promise<void>;
   warm(): Promise<void>;
   end(landed: boolean): void;
@@ -22,7 +22,7 @@ export function createVenueChange(steps: VenueChangeSteps): VenueChange {
       busy = true;
       let landed = false;
       try {
-        await steps.begin();
+        await steps.begin(id);
         await steps.load(id);
         landed = true;
         await steps.warm();

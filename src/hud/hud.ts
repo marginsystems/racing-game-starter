@@ -39,8 +39,8 @@ export interface HudView extends ClusterView, LapView, ScoreView, DriftView {
 }
 
 export interface Hud {
+  readonly title: HTMLElement;
   setMode(mode: GameMode): void;
-  showMenu(): void;
   menuArea(): ScreenArea;
   setReady(): void;
   setLoading(loading: boolean): void;
@@ -118,7 +118,7 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
   map.setCourse(courseOf(first));
   settings.onFrameRate((on) => frameRate.show(on));
   root.append(
-    make('div', 'shade'), make('div', 'corner-shade'), swipe, make('div', 'boot-loader', 'Loading'),
+    make('div', 'shade'), make('div', 'corner-shade'), swipe,
     corner('top-left', lap.element, frameRate.element), corner('top-right', score.element), corner('bottom-left', radio.element, map.element), corner('bottom-right', cluster.damage, cluster.element),
     callouts.element, callouts.countdownElement, lobby.element, pause.element, settings.element, make('div', 'curtain'),
   );
@@ -156,6 +156,7 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
   };
 
   return {
+    title: lobby.title,
     menuArea() {
       return settledArea(lobby.element, window.innerWidth, window.innerHeight);
     },
@@ -172,15 +173,9 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
       }
       if (before !== 'paused' && (next === 'countdown' || (next === 'racing' && before !== 'countdown'))) radio.show();
     },
-    showMenu() {
-      if (readyShown) return;
-      root.dataset['loading'] = 'world';
-      lobby.setBusy(true);
-    },
     setReady() {
       readyShown = true;
       delete root.dataset['loading'];
-      lobby.setBusy(false);
       lobby.setReady(true);
     },
     setLoading(loading) {

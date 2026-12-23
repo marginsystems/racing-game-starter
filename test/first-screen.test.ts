@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { readdir, stat } from 'node:fs/promises';
+import { test } from 'node:test';
+import { LONG_NAME, PICTURE_COLOURS, PICTURE_PLACES, pictureColour, pictureFor, titleOf } from '../first-screen.mjs';
+import { CAR_PAINTS, paintHex } from '../src/world/car-model.ts';
+
+test('the picture shows the car in the nearest colour, in the place the game starts', () => {
+  for (const [settings, picture] of [
+    [{ paint: '#d8dde3' }, 'share/city-white.jpg'],
+    [{ paint: '#ff0000', track: 'city', sky: 'night' }, 'share/city-red.jpg'],
+    [{ paint: '#8b0000', sky: 'sunset' }, 'share/sunset-red.jpg'],
+    [{ paint: '#00e5ff', track: 'mirage', sky: 'sunset' }, 'share/mirage-teal.jpg'],
+    [{ paint: '#0a1a80' }, 'share/city-blue.jpg'],
+    [{ paint: '#39ff14' }, 'share/city-green.jpg'],
+    [{ paint: '#FFD700' }, 'share/city-yellow.jpg'],
+    [{ paint: '#000000' }, 'share/city-black.jpg'],
+    [{ paint: '#c0c0c0' }, 'share/city-white.jpg'],
+    [{ paint: '#5b2a86' }, 'share/city-purple.jpg'],
+    [{ paint: '#ff69b4' }, 'share/city-pink.jpg'],
+    [{ paint: '#ff8c00' }, 'share/city-orange.jpg'],
+  ] as const) assert.equal(pictureFor(settings), picture, settings.paint);
+});
+
+test('there is a small picture for every colour and place', async () => {
+  const folder = new URL('../public/share/', import.meta.url);
+  const wanted = PICTURE_PLACES.flatMap((place) => Object.keys(PICTURE_COLOURS).map((colour) => `${place}-${colour}.jpg`));
+  assert.deepEqual((await readdir(folder)).sort(), wanted.sort());
+  for (const name of wanted) assert.ok((await stat(new URL(name, folder))).size < 200_000, name);
+});
+
+test('every paint in the menu has a picture, liveries included', () => {
+  for (const paint of CAR_PAINTS) assert.ok(pictureColour(paintHex(paint)) in PICTURE_COLOURS, paint.id);
+  assert.equal(paintHex({ colour: 0x0b0d11 }), '#0b0d11');
+});
+
+test('the title is sized by its longest word, and a long name is set smaller', () => {
+  assert.deepEqual(titleOf('Midnight Thunder Expressways'), { text: 'MIDNIGHT THUNDER EXPRESSWAYS', long: true, word: 11 });
+  assert.deepEqual(titleOf('Rainline'), { text: 'RAINLINE', long: false, word: 8 });
+  assert.equal(titleOf('x'.repeat(LONG_NAME)).long, false);
+  assert.equal(titleOf('').word, 1);
+});

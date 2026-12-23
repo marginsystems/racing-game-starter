@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import settings from '../game.json' with { type: 'json' };
-import { GAME, LIMITS, longestWord, readSettings, settingsInPage, storageKey } from './game.ts';
+import { GAME, LIMITS, readSettings, settingsInPage, storageKey } from './game.ts';
 import { CAR_PAINTS, paintById } from './world/car-model.ts';
 
 test('game.json is complete, and the game takes every value in it as written', () => {
@@ -31,12 +31,6 @@ test('a short game.json gets the stock car on a wet night, and wild numbers are 
 test('the car starts in the game colour and no colour is offered twice', () => {
   assert.equal(paintById(null).swatch, GAME.paint);
   assert.equal(new Set(CAR_PAINTS.map((paint) => paint.colour)).size, CAR_PAINTS.length);
-});
-
-test('the title is sized by its longest word', () => {
-  assert.equal(longestWord('Midnight Thunder Expressways'), 11);
-  assert.equal(longestWord('Rainline'), 8);
-  assert.equal(longestWord(''), 1);
 });
 
 test('saved choices use the game prefix', () => {

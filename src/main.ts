@@ -1,3 +1,4 @@
+import { pictureColour } from '../first-screen.mjs';
 import { soundLocked } from './audio/silent.ts';
 import * as THREE from 'three';
 import { createCar, IDLE_INPUT, moveAlongTrack, repairCar, resetToTrack, type CarInput } from '../sim/car.ts';
@@ -21,6 +22,7 @@ import { burst, Particles } from './fx/particles.ts';
 import { createStorm, stepStorm, STORM } from './fx/storm.ts';
 import { createPlayerExhaust, tyreSmokeDemand, VAPOUR, VAPOUR_TILE } from './fx/vehicle-vapour.ts';
 import { finishBoot, sceneRevealer } from './hud/boot-flow.ts';
+import { createCover, PICTURE_STORAGE_KEY } from './hud/cover.ts';
 import { createHud, type GameMode } from './hud/hud.ts';
 import { clockText } from './hud/race-readout.ts';
 import { nextQualityChoice, qualityLabel, type QualityChoice } from './hud/quality-control.ts';
@@ -30,7 +32,6 @@ import { drawsOnProcessor, rendererName } from './render/graphics-card.ts';
 import { createQualityGovernor, observeFrame, QUALITY_TIERS, setManualLevel, START_LEVEL, tierAt } from './render/quality.ts';
 import { UNREFLECTED_LAYER } from './render/reflection.ts';
 import { createStage } from './render/stage.ts';
-import './styles/hud.css';
 import { installSpringVariables, springSeconds, UI_SPRINGS } from './ui-spring.ts';
 import { lengthText, UNITS } from './units.ts';
 import { createRidePose } from './ride-pose.ts';
@@ -39,7 +40,7 @@ import { createVenueChange } from './venue-change.ts';
 import { openRaceScenes, type RaceScene, type RaceScenes } from './race-scene.ts';
 import { element, readStorage, writeStorage } from './page.ts';
 import { bodyContact, SCRAPE, WallScrape } from './fx/wall-scrape.ts';
-import { CAR_LOOK, CAR_PAINTS, PAINT_STORAGE_KEY, paintById } from './world/car-model.ts';
+import { CAR_LOOK, CAR_PAINTS, PAINT_STORAGE_KEY, paintById, paintHex } from './world/car-model.ts';
 import { frontWrecked } from './world/crash-body.ts';
 import { watchLoads } from './world/load-bytes.ts';
 import { radialGlowTexture, smokeTexture } from './world/textures.ts';
@@ -115,8 +116,17 @@ async function boot(): Promise<void> {
   let drift = createDriftScore();
   const drives = new Map<VenueId, CircuitDrive>();
 
-  const revealScene = sceneRevealer(document.body, (show) => void requestAnimationFrame(show));
-  hud.showMenu();
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const cover = createCover({
+    scene: element('#cover', HTMLDivElement), picture: element('#cover img', HTMLImageElement),
+    words: element('.cover-words', HTMLDivElement), name: element('.cover-words .title', HTMLHeadingElement),
+  }, () => calm.matches);
+  const revealScene = sceneRevealer(document.body, (show) => void requestAnimationFrame(show), () => {
+    hud.setReady();
+    cover.lift(mode === 'boot' || mode === 'lobby' ? hud.title : null);
+  });
+  const keepPicture = (): void => { writeStorage(PICTURE_STORAGE_KEY, selectedPaint === paintById(null).id ? '' : pictureColour(paintHex(paintById(selectedPaint)))); };
+  keepPicture();
   const frameMenu = (): void => { camera.menu = hud.menuArea(); };
   frameMenu();
   window.addEventListener('resize', frameMenu);
@@ -127,6 +137,7 @@ async function boot(): Promise<void> {
     scenes = await openRaceScenes(first, { stage, smoke, sparks, flames, paint: selectedPaint });
   } catch (error) {
     console.error(error);
+    cover.stop();
     hud.toast('Could not load the models. Reload to try again.', 'bad');
     return;
   }
@@ -290,13 +301,15 @@ async function boot(): Promise<void> {
     active.carVisual.setPaint(id);
     scenes.cockpit?.setPaint(id);
     writeStorage(PAINT_STORAGE_KEY, id);
+    keepPicture();
     audio.play('ui-hover', MIX.uiHover);
   });
   hud.onHover(() => audio.play('ui-hover', MIX.uiHover));
   const venueChange = createVenueChange({
     current: () => active.info.id,
-    async begin() {
+    async begin(id) {
       hud.setLoading(true);
+      cover.show({ paint: paintHex(paintById(selectedPaint)), track: id, sky: GAME.sky });
       delete document.body.dataset['scene'];
       await new Promise((resolve) => window.setTimeout(resolve, SCENE_FADE_MS));
     },
@@ -331,7 +344,7 @@ async function boot(): Promise<void> {
     void venueChange.to(match.id);
   });
   resetRace();
-  finishBoot(window, hud, audio, enterLobby, capture !== null);
+  finishBoot(window, audio, enterLobby, capture !== null);
   if (capture) {
     mode = 'racing';
     hud.setMode('racing');

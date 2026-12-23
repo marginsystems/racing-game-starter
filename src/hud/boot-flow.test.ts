@@ -4,14 +4,17 @@ import { finishBoot, isEmbeddedFrame, sceneRevealer, type BootWindow } from './b
 
 test('the scene is shown one frame after the first render, and only once', () => {
   const host = { dataset: {} };
+  let shown = 0;
   const scheduled: (() => void)[] = [];
-  const rendered = sceneRevealer(host, (show) => { scheduled.push(show); });
+  const rendered = sceneRevealer(host, (show) => { scheduled.push(show); }, () => { shown++; });
   assert.equal(Reflect.get(host.dataset, 'scene'), undefined);
   rendered();
   rendered();
   assert.equal(scheduled.length, 1);
   assert.equal(Reflect.get(host.dataset, 'scene'), undefined);
+  assert.equal(shown, 0);
   for (const show of scheduled) show();
+  assert.equal(shown, 1);
   assert.equal(Reflect.get(host.dataset, 'scene'), 'shown');
 });
 
@@ -24,9 +27,8 @@ test('finishBoot keeps standalone windows on boot screen and skips straight to l
   top.parent = top;
 
   assert.equal(isEmbeddedFrame(top), false);
-  let readyCalls = 0, lobbyCalls = 0, unlockCalls = 0;
-  finishBoot(top, { setReady: () => { readyCalls++; } }, { unlock: () => { unlockCalls++; } }, () => { lobbyCalls++; }, false);
-  assert.equal(readyCalls, 1);
+  let lobbyCalls = 0, unlockCalls = 0;
+  finishBoot(top, { unlock: () => { unlockCalls++; } }, () => { lobbyCalls++; }, false);
   assert.equal(lobbyCalls, 0);
   assert.equal(listeners.size, 0);
 
@@ -35,8 +37,7 @@ test('finishBoot keeps standalone windows on boot screen and skips straight to l
     addEventListener(type, fn) { listeners.set(type, fn); },
   };
   assert.equal(isEmbeddedFrame(framed), true);
-  finishBoot(framed, { setReady: () => { readyCalls++; } }, { unlock: () => { unlockCalls++; } }, () => { lobbyCalls++; }, false);
-  assert.equal(readyCalls, 2);
+  finishBoot(framed, { unlock: () => { unlockCalls++; } }, () => { lobbyCalls++; }, false);
   assert.equal(lobbyCalls, 1);
   assert.ok(listeners.has('pointerdown') && listeners.has('keydown'));
   listeners.get('pointerdown')?.();

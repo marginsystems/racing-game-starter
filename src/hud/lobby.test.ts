@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fake, withFakeDom } from '../../test/fake-dom.ts';
-import { GAME, longestWord } from '../game.ts';
-import { createLobby, LONG_NAME } from './lobby.ts';
+import { titleOf } from '../../first-screen.mjs';
+import { GAME } from '../game.ts';
+import { createLobby } from './lobby.ts';
 
 test('the race button waits for the course, and the pickers lock while one loads', () => {
   withFakeDom(() => {
@@ -35,8 +36,8 @@ test('the lobby shows the name and the tagline from game.json, sized by the long
     const lobby = fake(createLobby({ tracks: [], current: 'city', paints: [], paint: 'game', courseOf: () => null }).element);
     const title = lobby.byClass('title')[0];
     assert.equal(title?.textContent, GAME.name.toUpperCase());
-    assert.equal(title?.styles.get('--word'), String(longestWord(GAME.name)));
-    assert.equal(title !== undefined && 'long' in title.dataset, GAME.name.length > LONG_NAME);
+    assert.equal(title?.styles.get('--word'), String(titleOf(GAME.name).word));
+    assert.equal(title !== undefined && 'long' in title.dataset, titleOf(GAME.name).long);
     assert.equal(lobby.byClass('tagline')[0]?.textContent, GAME.tagline);
   });
 });

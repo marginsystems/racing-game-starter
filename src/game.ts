@@ -42,6 +42,4 @@ export function settingsInPage(page: Pick<Document, 'getElementById'> | undefine
 
 export const GAME = readSettings(settingsInPage(globalThis.document));
 
-export const longestWord = (name: string): number => Math.max(1, ...name.split(/\s+/).map((word) => [...word].length));
-
 export const storageKey = (name: string): string => `game.${name}`;

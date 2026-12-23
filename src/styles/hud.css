@@ -1,5 +1,6 @@
 @import './tokens.css';
 @import './controls.css';
+@import './cover.css';
 @import './menu.css';
 @import './drive.css';
 @import './touch.css';
@@ -50,7 +51,7 @@ body:not([data-scene='shown']) #game { opacity: 0; }
 }
 
 .shade { background: linear-gradient(90deg, rgba(7, 9, 11, 0.74), rgba(7, 9, 11, 0.46) 26%, transparent 58%), linear-gradient(0deg, rgba(7, 9, 11, 0.5), transparent 46%); }
-.hud:is([data-mode='boot'], [data-mode='lobby'], [data-mode='paused']) .shade { opacity: 1; }
+.hud:not([data-loading='on']):is([data-mode='boot'], [data-mode='lobby'], [data-mode='paused']) .shade { opacity: 1; }
 
 .corner-shade {
   background:
@@ -70,14 +71,3 @@ body:not([data-scene='shown']) #game { opacity: 0; }
   opacity: 0;
   background: linear-gradient(105deg, transparent 0%, rgba(5, 7, 11, 0.72) 48%, transparent 100%);
 }
-
-.boot-loader {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) scale(0.96);
-  opacity: 0;
-  color: var(--dim);
-  transition: opacity var(--fade), transform var(--move);
-}
-.hud[data-loading='on'] .boot-loader { opacity: 1; transform: translate(-50%, -50%) scale(1); }
