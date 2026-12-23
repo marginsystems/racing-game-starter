@@ -1,5 +1,3 @@
-import settings from '../game.json' with { type: 'json' };
-
 export const SKY_NAMES = ['night', 'sunset'] as const;
 export type SkyName = (typeof SKY_NAMES)[number];
 
@@ -28,7 +26,14 @@ export function readSettings({ name, tagline, paint, rain = true, sky, speed = 1
   };
 }
 
-export const GAME = readSettings(settings);
+const SAMPLE: GameFile = { name: 'Rainline', tagline: 'Night drift racing in the rain', paint: '#d8dde3' };
+
+export function settingsInPage(page: Pick<Document, 'getElementById'> | undefined): GameFile {
+  const written = page?.getElementById('game-settings')?.textContent;
+  return written ? { ...SAMPLE, ...(JSON.parse(written) as Partial<GameFile>) } : SAMPLE;
+}
+
+export const GAME = readSettings(settingsInPage(globalThis.document));
 
 export const longestWord = (name: string): number => Math.max(1, ...name.split(/\s+/).map((word) => [...word].length));
 
