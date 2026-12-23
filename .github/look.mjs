@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 const [, , address, pictures, look, menuLimit] = process.argv;
 const tour = process.env.TOUR === "1";
 const desktop = { name: "desktop", viewport: { width: 1440, height: 900 } };
-const coveredByTheTour = ["side-panel", "phone-sideways", "phone-notch-sideways"];
+const onlyInTheRainLook = ["side-panel", "phone-sideways", "phone-notch-sideways"];
 const screens = menuLimit ? [desktop] : [
   desktop,
   { name: "side-panel", viewport: { width: 330, height: 760 } },
@@ -14,7 +14,7 @@ const screens = menuLimit ? [desktop] : [
   { name: "phone-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
   { name: "phone-notch", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, notch: { top: 47, bottom: 34, left: 0, right: 0 } },
   { name: "phone-notch-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, notch: { top: 0, bottom: 21, left: 47, right: 47 } },
-].filter(({ name }) => process.env.TOUR !== "0" || !coveredByTheTour.includes(name));
+].filter(({ name }) => process.env.TOUR !== "0" || !onlyInTheRainLook.includes(name));
 const noNotch = { top: 0, bottom: 0, left: 0, right: 0 };
 const scenes = menuLimit ? { menu: "?mute=1" } : { menu: "?mute=1", race: "?mute=1&track=city&capture=drift&still=1" };
 const tourScenes = { cockpit: "?mute=1&track=city&capture=drift&still=1&view=cockpit", mirage: "?mute=1&track=mirage&capture=drift&still=1" };
