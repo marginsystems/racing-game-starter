@@ -60,10 +60,15 @@ export async function gameServer(folder) {
   const root = await realpath(folder);
   const packed = new Map();
   const pack = (key, file, encoding) => {
-    if (!packed.has(key)) packed.set(key, readFile(file).then(packers[encoding]));
+    if (!packed.has(key)) {
+      packed.set(key, readFile(file).then(packers[encoding]).catch((error) => {
+        packed.delete(key);
+        throw error;
+      }));
+    }
     return packed.get(key);
   };
-  return createServer(async (request, response) => {
+  const answer = async (request, response) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') return response.writeHead(405, { allow: 'GET, HEAD' }).end();
     const found = await fileAt(root, request.url);
     if (!found) return response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found');
@@ -88,6 +93,12 @@ export async function gameServer(folder) {
     response.writeHead(range ? 206 : 200, { ...headers, 'content-length': end - start + 1, ...(range ? { 'content-range': `bytes ${start}-${end}/${info.size}` } : {}) });
     if (request.method === 'HEAD' || info.size === 0) return response.end();
     createReadStream(file, { start, end }).on('error', () => response.destroy()).pipe(response);
+  };
+  return createServer((request, response) => {
+    answer(request, response).catch(() => {
+      if (response.headersSent) return response.destroy();
+      response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }).end('The file could not be read');
+    });
   });
 }
 
