@@ -52,7 +52,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 - A setting in `game.json`: run `npm run settings` and publish it. No test needs a change: `src/game.test.ts` only checks that every value is there and can be used.
 - The picture a shared link shows is in `public/share/`, one for each car colour and place. `npm run settings` picks it. After a change to how the game looks, put your own 1200 × 630 picture in `public/`, name it in the `og:image` tag of `index.html` and drop the `og:image` line from `PLACES` in `settings.mjs`.
 - Code: `npm run typecheck`, then the test file beside the file you changed, for example `node --test src/hud/lobby.test.ts`. `npm test` runs everything.
-- The stock car's own numbers (`STOCK_CAR` in `sim/coastline/garage.ts`, `CAR` in `sim/coastline/drive.ts`) are pinned by the recorded drives in `sim/coastline/race.test.ts`. If you change that car on purpose, only those fail: put the new values into them by hand.
+- The stock car's own numbers (`STOCK_CAR` in `sim/coastline/garage.ts`, `CAR` in `sim/coastline/drive.ts`) are pinned by the recorded drives in `sim/coastline/race.test.ts`. If you change that car on purpose, only those fail. Most are stored as a checksum: a failing test prints the new value as `actual`, so copy it over the old one.
 
 ## Things that are easy to break
 
