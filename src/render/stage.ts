@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { coastGradedOutput, setGradeDaylight } from './coast-grade.ts';
+import { gradeWorldOutput, setWorldLook, type GradeLook } from './world-grade.ts';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -9,26 +10,23 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { CameraShutter } from './camera-shutter.ts';
 import { createEdgeAntialias, hdrSampleCounts, supportedSamples } from './antialias.ts';
-import { CoastalAir, type CoastalSun } from './coastal-air.ts';
 import { skipUnlitDirectLights } from './direct-lights.ts';
 import { ExhaustHeat } from './exhaust-heat.ts';
-import { barrelStrength, edgeBlur, createLensShader, GRADE, guardedHighPass, LENS_ABERRATION, LENS_ASPECT, LENS_BLUR, LENS_DROPS, LENS_DROP_SECONDS, LENS_HEAT_COUNT, LENS_HEAT_STRENGTH, LENS_SATURATION, LENS_TIME, LENS_VIGNETTE, LENS_SPEED_LINES, speedLineStrength } from './lens-pass.ts';
+import { barrelStrength, edgeBlur, createLensShader, BLOOM_CEILING, bloomCeilingOf, GRADE, guardedHighPass, HDR_CEILING, LENS_ABERRATION, LENS_ASPECT, LENS_BLUR, LENS_DROPS, LENS_DROP_SECONDS, LENS_HEAT_COUNT, LENS_HEAT_STRENGTH, LENS_TIME, LENS_VIGNETTE, LENS_SPEED_LINES, speedLineStrength } from './lens-pass.ts';
 import { budgetedPixelRatio, START_LEVEL, tierAt, type QualityTier } from './quality.ts';
-import { inspectFramebuffer, COLOR_ONLY_RESOLVE, PlanarReflection, REFLECTED_LAYER, REFLECTION_MSAA_SAMPLES, UNREFLECTED_LAYER } from './reflection.ts';
+import { COLOR_ONLY_RESOLVE, PlanarReflection, REFLECTED_LAYER, REFLECTION_MSAA_SAMPLES, MIRROR_LAYER, UNREFLECTED_LAYER, WATER_LAYER } from './reflection.ts';
 import { stableShadowReceivers } from './stable-shadows.ts';
 import { msaaSamples } from './quality/msaa-samples.ts';
 import { morphologicalAA } from './quality/morphological-aa.ts';
 import { ambientOcclusion } from './quality/ambient-occlusion.ts';
 import { bloom as tierBloom } from './quality/bloom.ts';
 import { reflectionScale } from './quality/reflection-scale.ts';
+import { rearViewWidth } from './quality/rear-view-width.ts';
+import { waterScale } from './quality/water-scale.ts';
+import { RearView } from './rear-view.ts';
 import { speedLines } from './quality/speed-lines.ts';
-import { coastalAirSteps } from './quality/coastal-air-steps.ts';
 import { exhaustHeat } from './quality/exhaust-heat.ts';
 import { shutter as tierShutter } from './quality/shutter.ts';
-
-export function bloomThresholdFor(exposure: number): number {
-  return (RENDER.bloomThreshold * RENDER.exposure) / Math.max(exposure, RENDER.minExposure);
-}
 
 export const RENDER = {
   exposure: 1.15,
@@ -37,7 +35,6 @@ export const RENDER = {
   bloomStrength: 0.36,
   bloomRadius: 0.56,
   bloomThreshold: 1.08,
-  minExposure: 0.05,
   aoIntensity: 0.9,
   aoScale: 0.5,
   aoSamples: 8,
@@ -46,8 +43,8 @@ export const RENDER = {
   vignetteSpeedBoost: 0.10,
   nitroVignette: 0.03,
   nitroShutter: 1.25,
-  rushAberration: 0.002,
-  nitroAberration: 0.001,
+  rushAberration: 0.0004,
+  nitroAberration: 0.0006,
 } as const;
 
 class SceneAoPass extends GTAOPass {
@@ -114,7 +111,6 @@ class MultisampledScenePass extends Pass {
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
     renderer.setRenderTarget(direct ? readBuffer : this.target);
-    inspectFramebuffer(renderer, direct ? readBuffer : this.target, 'scene');
     renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
     renderer.shadowMap.needsUpdate = true;
     renderer.render(this.scene, this.camera);
@@ -138,16 +134,17 @@ export interface Stage {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly reflection: PlanarReflection;
+  readonly waterReflection: PlanarReflection;
+  readonly rearView: RearView;
   hideFromAo(object: THREE.Object3D): void;
   clearAoHidden(): void;
   resetShutter(): void;
   setLens(rush: number, boosting: boolean, forwardSpeed: number, vehicle: THREE.Matrix4, seconds: number): void;
   setLensDrops(amount: number): void;
   setExhaustHeat(model: THREE.Matrix4, pipes: readonly THREE.Vector3[], viewHeight: number, speed: number, throttle: number, wetness: number, dt: number): void;
-  setCoastalSun(sun: CoastalSun | undefined): void;
-  setExposure(exposure: number, bloomFollowsExposure: boolean): void;
-  setSaturation(saturation: number): void;
-  setDaylight(day: number): void;
+  setExposure(exposure: number): void;
+  setBloomCeiling(ceiling: number | null): void;
+  setLook(look: GradeLook): void;
   applyTier(tier: QualityTier): void;
   compile(object: THREE.Object3D): Promise<void>;
   primeNextFrame(): void;
@@ -169,12 +166,16 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const camera = new THREE.PerspectiveCamera(60, 1, RENDER.near, RENDER.far);
   camera.layers.enable(REFLECTED_LAYER);
   camera.layers.enable(UNREFLECTED_LAYER);
+  camera.layers.enable(MIRROR_LAYER);
   scene.add(camera);
 
   let tier = tierAt(START_LEVEL);
   const gl = renderer.getContext();
   const sampleCounts = 'getInternalformatParameter' in gl ? hdrSampleCounts(gl) : [];
   const reflection = new PlanarReflection(supportedSamples(REFLECTION_MSAA_SAMPLES, sampleCounts));
+  const waterReflection = new PlanarReflection(supportedSamples(REFLECTION_MSAA_SAMPLES, sampleCounts), [REFLECTED_LAYER, WATER_LAYER], true);
+  waterReflection.enabled = false;
+  const rearView = new RearView();
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType }));
   const scenePass = new MultisampledScenePass(scene, camera, supportedSamples(msaaSamples(tier), sampleCounts));
   composer.addPass(scenePass);
@@ -185,15 +186,15 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   composer.addPass(ao);
   const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), RENDER.bloomStrength, RENDER.bloomRadius, RENDER.bloomThreshold);
   bloom.materialHighPassFilter.fragmentShader = guardedHighPass(bloom.materialHighPassFilter.fragmentShader);
+  bloom.materialHighPassFilter.uniforms[BLOOM_CEILING] = { value: HDR_CEILING };
   bloom.materialHighPassFilter.needsUpdate = true;
   composer.addPass(bloom);
-  const air = new CoastalAir();
-  let coastalSun: CoastalSun | undefined;
   const heat = new ExhaustHeat();
   const shutter = new CameraShutter();
-  const lens = new ShaderPass(new THREE.ShaderMaterial(createLensShader(heat, ao.depthTexture, camera.near, camera.far, shutter, air)));
+  const lens = new ShaderPass(new THREE.ShaderMaterial(createLensShader(heat, ao.depthTexture, camera.near, camera.far, shutter)));
   composer.addPass(lens);
-  const output = coastGradedOutput();
+  const output = new OutputPass();
+  gradeWorldOutput(output.material);
   composer.addPass(output);
   let morphology: SMAAPass | undefined;
   const edgeAntialias = createEdgeAntialias();
@@ -225,6 +226,8 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     composer.setSize(width, height);
     if (!morphologicalAA(tier)) morphology?.setSize(1, 1);
     reflection.setSize(width * pixelRatio * Math.max(reflectionScale(tier), 0.05), height * pixelRatio * Math.max(reflectionScale(tier), 0.05));
+    rearView.setWidth(rearViewWidth(tier));
+    waterReflection.setSize(width * pixelRatio * waterScale(tier), height * pixelRatio * waterScale(tier));
     setLensUniform(LENS_ASPECT, width / height);
     renderer.getDrawingBufferSize(shutter.screenSize);
     shutter.reset();
@@ -256,6 +259,8 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     scene,
     camera,
     reflection,
+    waterReflection,
+    rearView,
     hideFromAo(object) { ao.hidden.push(object); },
     clearAoHidden() { ao.hidden.length = 0; },
     resetShutter() { shutter.reset(); },
@@ -264,7 +269,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       const shutterScale = shutter.update(camera, vehicle, seconds, forwardSpeed, tierShutter(tier));
       setLensUniform('uShutter', shutterScale * (boosting ? RENDER.nitroShutter : 1));
       setLensUniform(LENS_SPEED_LINES, speedLineStrength(forwardSpeed, speedLines(tier)));
-      setLensUniform(LENS_BLUR, edgeBlur(forwardSpeed, boosting));
+      setLensUniform(LENS_BLUR, edgeBlur(rush, forwardSpeed, boosting));
       setLensUniform(LENS_ABERRATION, rush * RENDER.rushAberration + (boosting ? RENDER.nitroAberration : 0));
       setLensUniform(LENS_VIGNETTE, RENDER.vignetteBase + rush * RENDER.vignetteSpeedBoost + (boosting ? RENDER.nitroVignette : 0));
     },
@@ -274,13 +279,12 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       setLensUniform(LENS_HEAT_COUNT, heat.count);
       setLensUniform(LENS_HEAT_STRENGTH, heat.strength);
     },
-    setCoastalSun(sun) { coastalSun = sun; },
-    setExposure(exposure, bloomFollowsExposure) {
-      renderer.toneMappingExposure = exposure;
-      bloom.threshold = bloomFollowsExposure ? bloomThresholdFor(exposure) : RENDER.bloomThreshold;
+    setExposure(exposure) { renderer.toneMappingExposure = exposure; },
+    setBloomCeiling(ceiling) {
+      const limit = bloom.materialHighPassFilter.uniforms[BLOOM_CEILING];
+      if (limit) limit.value = bloomCeilingOf(ceiling);
     },
-    setSaturation(saturation) { setLensUniform(LENS_SATURATION, saturation); },
-    setDaylight(day) { setGradeDaylight(output, day); },
+    setLook(look) { setWorldLook(output.material, look); },
     applyTier,
     async compile(object) {
       const previous = renderer.getRenderTarget();
@@ -317,7 +321,10 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       }
       renderer.shadowMap.needsUpdate = false;
       if (reflectionScale(tier) > 0) reflection.update(renderer, scene, camera);
-      air.update(camera, coastalSun, coastalAirSteps(tier));
+      waterReflection.update(renderer, scene, camera);
+      rearView.update(renderer, scene);
+      waterReflection.enabled = false;
+      reflection.enabled = true;
       composer.render(deltaSeconds);
       for (const object of unculled) object.frustumCulled = true;
       unculled.length = 0;

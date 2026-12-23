@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lodNearWeight } from '../render/lod-fade.ts';
+import { smoothstep } from '../../sim/math.ts';
 import { BROADLEAF_KINDS, foliageEnd, foliageSides, PINES, TREES, treeKinds } from './trees.ts';
+
+const nearWeight = (distance: number, end: number): number => 1 - smoothstep(end - TREES.detailFadeMetres, end, distance);
 
 const sizeOf = (geometry: { computeBoundingBox(): void; boundingBox: { min: { x: number; y: number }; max: { x: number; y: number } } | null }): { height: number; width: number; floor: number } => {
   geometry.computeBoundingBox();
@@ -60,14 +62,13 @@ test('the same seed grows the same forest', () => {
 test('crowns crossfade around the old switch distance and both looks are drawn wherever the fade shows them', () => {
   const detail = 112;
   const end = foliageEnd(detail);
-  const range = { start: end - TREES.detailFadeMetres, end };
-  assert.equal(lodNearWeight(detail, range), 0.5);
+  assert.equal(nearWeight(detail, end), 0.5);
   for (let distance = 0; distance < 400; distance += 0.5) {
     for (let moved = 0; moved <= TREES.detailRefreshMetres; moved += TREES.detailRefreshMetres / 2) {
       const sides = foliageSides(distance, end);
       const later = distance + moved, earlier = Math.max(0, distance - moved);
       for (const seen of [later, earlier]) {
-        const weight = lodNearWeight(seen, range);
+        const weight = nearWeight(seen, end);
         if (weight > 0) assert.ok(sides.near, `near missing at ${distance} m seen from ${seen} m`);
         if (weight < 1) assert.ok(sides.far, `far missing at ${distance} m seen from ${seen} m`);
       }
@@ -82,7 +83,7 @@ test('while the fade end glides between tiers both looks are uploaded across the
   for (let distance = 0; distance < 300; distance += 0.5) {
     const sides = foliageSides(distance, low, high);
     for (let end = low; end <= high; end += 1) {
-      const weight = lodNearWeight(distance, { start: end - TREES.detailFadeMetres, end });
+      const weight = nearWeight(distance, end);
       if (weight > 0) assert.ok(sides.near, `near missing at ${distance} m with the end at ${end} m`);
       if (weight < 1) assert.ok(sides.far, `far missing at ${distance} m with the end at ${end} m`);
     }

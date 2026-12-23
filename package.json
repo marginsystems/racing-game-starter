@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "A 3D night drift racing game for the browser, on Three.js and TypeScript.",
+  "description": "A 3D drift racing game for the browser, on Three.js and TypeScript.",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json",

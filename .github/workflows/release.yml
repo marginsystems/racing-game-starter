@@ -37,10 +37,15 @@ jobs:
           time npm run build
           HOST=127.0.0.1 PORT=4180 npm run start &
           curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o page.html http://127.0.0.1:4180/
-          grep -q "<title>Rainline</title>" page.html
+          node --input-type=commonjs -e '
+            const { readFileSync } = require("node:fs");
+            const { name } = JSON.parse(readFileSync("game.json", "utf8"));
+            const title = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+            if (!readFileSync("page.html", "utf8").includes(`<title>${title}</title>`)) throw new Error(`the page title is not ${name}`);
+          '
           curl -fsS -o car.glb http://127.0.0.1:4180/models/strada.glb
           cmp car.glb public/models/strada.glb
-      - name: Look at the menu and a race on a desktop, a side panel and phones
+      - name: Look at the menu, both courses and the cockpit on a desktop, side panels and phones
         run: |
           mkdir "$RUNNER_TEMP/browser" "$RUNNER_TEMP/pictures"
           cp .github/look.mjs "$RUNNER_TEMP/browser/"
@@ -58,8 +63,10 @@ jobs:
             node look.mjs "http://127.0.0.1:$3/" "$RUNNER_TEMP/pictures" "$1" || failed=1
           }
           failed=0
+          export TOUR=1
           look rain '{"name":"Midnight Thunder Expressways","tagline":"Outrun every rival through the rain before the city wakes up","paint":"#d8dde3","rain":true}' 4181
-          look dry '{"name":"Thunderstorm","tagline":"One city, one lap","paint":"#e8102a","rain":false}' 4182
+          export TOUR=0
+          look dry '{"name":"Thunderstorm","tagline":"Two courses, one lap at a time","paint":"#e8102a","rain":false,"sky":"sunset","speed":1.3,"nitro":2}' 4182
           taskset -c 0 node look.mjs http://127.0.0.1:4182/ "$RUNNER_TEMP/pictures" one-processor 60 || failed=1
           exit "$failed"
       - if: always()

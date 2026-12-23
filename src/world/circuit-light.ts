@@ -1,15 +1,15 @@
 import * as THREE from 'three';
+import { loadBytes } from './load-bytes.ts';
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js';
 
 export const VOLUME = {
-  cells: [100, 3, 84], extent: [600, 6, 504], centre: [-12, 3, 66],
+  cells: [146, 3, 108], extent: [1168, 6, 864], centre: [-12, 3, 66],
   width: 8, height: 12, sides: 4, columns: 32,
 } as const;
 
 async function read(file: string, length: number): Promise<ArrayBuffer> {
-  const response = await fetch('circuit/' + file);
-  const bytes = await response.arrayBuffer();
-  if (!response.ok || bytes.byteLength !== length) throw new Error('Invalid circuit bake ' + file);
+  const bytes = await loadBytes('circuit/' + file);
+  if (bytes.byteLength !== length) throw new Error('Invalid circuit bake ' + file);
   return bytes;
 }
 
