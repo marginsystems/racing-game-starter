@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, sep } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip } from 'node:zlib';
@@ -108,7 +109,7 @@ export async function gameServer(folder) {
     const { start, end } = range ?? { start: 0, end: info.size - 1 };
     response.writeHead(range ? 206 : 200, { ...headers, 'content-length': end - start + 1, ...(range ? { 'content-range': `bytes ${start}-${end}/${info.size}` } : {}) });
     if (request.method === 'HEAD' || info.size === 0) return response.end();
-    createReadStream(file, { start, end }).on('error', () => response.destroy()).pipe(response);
+    await pipeline(createReadStream(file, { start, end }), response);
   };
   return createServer((request, response) => {
     answer(request, response).catch(() => {
