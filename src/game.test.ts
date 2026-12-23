@@ -20,9 +20,12 @@ test('the settings come from the page, and a page without them is the sample gam
 
 test('a short game.json gets the stock car on a wet night, and wild numbers are held to the limits', () => {
   const short = readSettings({ name: 'A', tagline: 'B', paint: '#112233' });
-  assert.deepEqual([short.rain, short.sky, short.speed, short.nitro], [true, 'night', 1, 1]);
-  const wild = readSettings({ name: 'A', tagline: 'B', paint: '#112233', sky: 'noon', speed: 50, nitro: 0 });
-  assert.deepEqual([wild.sky, wild.speed, wild.nitro], ['night', LIMITS.speed[1], LIMITS.nitro[0]]);
+  assert.deepEqual([short.rain, short.track, short.sky, short.speed, short.nitro], [true, 'city', 'night', 1, 1]);
+  const wild = readSettings({ name: 'A', tagline: 'B', paint: '#112233', track: 'moon', sky: 'noon', speed: 50, nitro: 0 });
+  assert.deepEqual([wild.track, wild.sky, wild.speed, wild.nitro], ['city', 'night', LIMITS.speed[1], LIMITS.nitro[0]]);
+  const words = readSettings(JSON.parse('{"name":"A","tagline":"B","paint":"#112233","speed":"fast","nitro":null}'));
+  assert.deepEqual([words.speed, words.nitro], [1, 1]);
+  assert.equal(readSettings({ name: 'A', tagline: 'B', paint: '#112233', track: 'mirage' }).track, 'mirage');
 });
 
 test('the car starts in the game colour and no colour is offered twice', () => {

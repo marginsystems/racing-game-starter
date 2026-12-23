@@ -86,6 +86,7 @@ const faster = (grip: VehicleGrip, speed: number): VehicleGrip => ({
 
 export function carSetup({ speed, nitro }: CarPower): CarSetup {
   const { tune, handling, road, grass } = STOCK_CAR;
+  const push = Math.sqrt(nitro);
   return {
     handling,
     road: faster(road, speed),
@@ -94,9 +95,9 @@ export function carSetup({ speed, nitro }: CarPower): CarSetup {
       ...tune,
       accelScale: tune.accelScale * speed,
       speedScale: speed,
-      boostScale: tune.boostScale * nitro,
+      boostScale: tune.boostScale * push,
       boostDrainScale: tune.boostDrainScale / nitro,
-      boostRechargeScale: tune.boostRechargeScale * nitro,
+      boostRechargeScale: tune.boostRechargeScale * push,
     },
   };
 }

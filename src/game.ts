@@ -1,26 +1,33 @@
 export const SKY_NAMES = ['night', 'sunset'] as const;
 export type SkyName = (typeof SKY_NAMES)[number];
 
+export const TRACK_NAMES = ['city', 'mirage'] as const;
+export type TrackName = (typeof TRACK_NAMES)[number];
+
 export interface GameSettings {
   readonly name: string;
   readonly tagline: string;
   readonly paint: string;
   readonly rain: boolean;
+  readonly track: TrackName;
   readonly sky: SkyName;
   readonly speed: number;
   readonly nitro: number;
 }
 
-export type GameFile = Pick<GameSettings, 'name' | 'tagline' | 'paint'> & Partial<Pick<GameSettings, 'rain' | 'speed' | 'nitro'>> & { readonly sky?: string };
+export type GameFile = Pick<GameSettings, 'name' | 'tagline' | 'paint'> & Partial<Pick<GameSettings, 'rain' | 'speed' | 'nitro'>> & { readonly track?: string; readonly sky?: string };
 
-export const LIMITS = { speed: [0.5, 2], nitro: [0.25, 4] } as const;
+export const LIMITS = { speed: [0.7, 1.5], nitro: [0.5, 8] } as const;
 
-const within = ([least, most]: readonly [number, number], value: number): number => Math.min(most, Math.max(least, value));
+const within = ([least, most]: readonly [number, number], value: unknown): number => (typeof value === 'number' ? Math.min(most, Math.max(least, value)) : 1);
 
-export function readSettings({ name, tagline, paint, rain = true, sky, speed = 1, nitro = 1 }: GameFile): GameSettings {
+const oneOf = <T extends string>(known: readonly [T, ...T[]], value: unknown): T => known.find((name) => name === value) ?? known[0];
+
+export function readSettings({ name, tagline, paint, rain = true, track, sky, speed, nitro }: GameFile): GameSettings {
   return {
     name, tagline, paint, rain,
-    sky: SKY_NAMES.find((known) => known === sky) ?? 'night',
+    track: oneOf(TRACK_NAMES, track),
+    sky: oneOf(SKY_NAMES, sky),
     speed: within(LIMITS.speed, speed),
     nitro: within(LIMITS.nitro, nitro),
   };
