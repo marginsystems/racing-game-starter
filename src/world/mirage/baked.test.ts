@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { BAKED, collectLit, lightMeshes, prepareLight, spreadLight, takesLight } from './baked.ts';
 import { createMirageUniforms } from './finish.ts';
@@ -51,7 +52,7 @@ test('the course is lit before its first frame, and keeps live light without the
 });
 
 test('the light file of Mirage Coast is whole', () => {
-  const file = readFileSync(`public/${BAKED.file}`);
+  const file = gunzipSync(readFileSync(`public/${BAKED.file}`));
   assert.equal(file.readUInt32BE(0), BAKED.mark);
   assert.equal(file.byteLength, BAKED.header + file.readUInt32BE(4) * BAKED.channels);
 });

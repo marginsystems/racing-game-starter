@@ -8,12 +8,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
-import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
 import { gameServer, withOwnAddress } from '../serve.mjs';
 
 const readsEveryFile = (process.getuid?.() ?? 0) === 0;
 const script = 'const lap = 1;\n'.repeat(400);
 const song = Buffer.from(Array.from({ length: 1000 }, (_, index) => index % 251));
+const light = gzipSync(script);
 let folder = '';
 let server: Awaited<ReturnType<typeof gameServer>>;
 
@@ -38,7 +39,7 @@ before(async () => {
   await writeFile(join(folder, 'dist', 'song.ogg'), song);
   await writeFile(join(folder, 'dist', 'car.glb'), song);
   await writeFile(join(folder, 'dist', 'empty.bin'), '');
-  await writeFile(join(folder, 'dist', 'light.bin'), script);
+  await writeFile(join(folder, 'dist', 'light.bin'), light);
   await symlink(join(folder, 'secret.txt'), join(folder, 'dist', 'link.txt'));
   server = await gameServer(join(folder, 'dist'));
   server.listen(0, '127.0.0.1');
@@ -102,13 +103,17 @@ test('text is compressed for a browser that takes it, and sound is not', async (
   assert.equal((await get('/song.ogg', { 'accept-encoding': 'br' })).headers['content-encoding'], undefined);
 });
 
-test('models and baked light are compressed too, and unpack to the same bytes', async () => {
-  for (const [path, whole] of [['/light.bin', Buffer.from(script)], ['/car.glb', song]] as const) {
-    const packed = await get(path, { 'accept-encoding': 'br' });
-    assert.equal(packed.headers['content-encoding'], 'br', path);
-    assert.deepEqual(brotliDecompressSync(packed.body), whole, path);
-    assert.deepEqual((await get(path)).body, whole, path);
-  }
+test('a model is compressed too, and unpacks to the same bytes', async () => {
+  const packed = await get('/car.glb', { 'accept-encoding': 'br' });
+  assert.equal(packed.headers['content-encoding'], 'br');
+  assert.deepEqual(brotliDecompressSync(packed.body), song);
+  assert.deepEqual((await get('/car.glb')).body, song);
+});
+
+test('baked light, which is packed on disk, is sent as it is', async () => {
+  const sent = await get('/light.bin', { 'accept-encoding': 'gzip, br' });
+  assert.equal(sent.headers['content-encoding'], undefined);
+  assert.deepEqual(sent.body, light);
 });
 
 test('a sound is served in ranges', async () => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MIRAGE_COAST, STATION } from '../sim/mirage/course.ts';
 import { buildTrack } from '../sim/track.ts';
@@ -13,10 +14,11 @@ import { PROBES, probeBytes } from '../src/world/mirage/probes.ts';
 
 const KITS = ['flora', 'scans', 'rocks', 'houses', 'poles'], LEVELS = ['near', 'mid', 'far', 'speck'], ROAD_HALF = 10.4, STEP = 1.5, NEEDLE = 60;
 
+const unpacked = (path: string): Buffer => gunzipSync(readFileSync(`public/${path}`));
+
 await MeshoptDecoder.ready;
 function open<Note>(path: string): Pack<Note> {
-  const file = readFileSync(`public/${path}`);
-  return openPack<Note>(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), MeshoptDecoder);
+  return openPack<Note>(Uint8Array.from(unpacked(path)).buffer, MeshoptDecoder);
 }
 
 const dress = open<DressNote>(DRESS.file), track = buildTrack(MIRAGE_COAST), locate = coarseLocator(track);
@@ -80,5 +82,11 @@ test('each model gets lighter with distance and points only at its own corners',
 });
 
 test('the baked probes fill the whole grid', () => {
-  assert.equal(statSync(`public/${PROBES.file}`).size, probeBytes());
+  assert.equal(unpacked(PROBES.file).length, probeBytes());
+});
+
+test('every baked file is packed, so it is small on any host', () => {
+  const files = readdirSync('public', { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.bin'));
+  assert.ok(files.length > 20);
+  for (const name of files) assert.equal(readFileSync(`public/${name}`).readUInt16BE(0), 0x1f8b, `public/${name} is not packed: gzip -9 it and keep its name`);
 });
