@@ -11,7 +11,7 @@ export const LOBBY_HINTS: readonly ControlLine[] = [line('Drive', 'WASD'), line(
 
 const DRIVING: readonly ControlLine[] = [
   line('Throttle', 'W', '↑'), line('Brake, reverse', 'S', '↓'), line('Steer', 'A', 'D', '←', '→'), line('Handbrake', 'Space'), line('Nitro', 'Shift'),
-  line('Reset the car', 'R'), line('Horn', 'H'), line('Pause', 'Esc', 'P'),
+  line('Reset and repair', 'R'), line('Horn', 'H'), line('Pause', 'Esc', 'P'),
 ];
 const VIEWING: readonly ControlLine[] = [line('Camera', 'V'), line('Look around', 'Mouse'), line('Look back', 'C', 'Right click'), line('Rain on or off', 'T'), line('Graphics', 'G'), line('Radio on or off', 'Q'), line('Next song', 'E'), line('Mute', 'M')];
 

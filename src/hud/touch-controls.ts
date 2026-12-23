@@ -25,7 +25,7 @@ export const TOUCH_BUTTONS: readonly TouchButton[] = [
   { label: 'Drift', code: 'Space', action: 'hold', cluster: 'drive', size: 'small' },
   { label: 'Brake', code: 'ArrowDown', action: 'hold', cluster: 'drive', size: 'small' },
   { label: 'Gas', code: 'ArrowUp', action: 'hold', cluster: 'drive', size: 'big' },
-  { label: 'Reset the car', code: 'KeyR', action: 'tap', cluster: 'system', size: 'small', icon: 'reset' },
+  { label: 'Reset and repair the car', code: 'KeyR', action: 'tap', cluster: 'system', size: 'small', icon: 'reset' },
   { label: 'Camera', code: 'KeyV', action: 'tap', cluster: 'system', size: 'small', icon: 'camera' },
   { label: 'Pause', code: 'Escape', action: 'tap', cluster: 'system', size: 'small', icon: 'pause' },
 ];
@@ -49,6 +49,7 @@ export function createTouchControls(target: TouchTarget): HTMLElement {
     if (spec.icon) button.append(createHudIcon(spec.icon));
     else button.textContent = spec.label;
     button.setAttribute('aria-label', spec.label);
+    button.dataset['code'] = spec.code;
     const pointers = new Set<number>();
     const press = (event: PointerEvent): void => {
       event.preventDefault();

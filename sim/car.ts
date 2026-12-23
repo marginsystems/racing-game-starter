@@ -105,7 +105,9 @@ export function moveAlongTrack(car: CarState, track: Track, metres: number): voi
 }
 
 export function resetToTrack(car: CarState, track: Track): void {
+  const { boostCooldown, boostRechargeTime } = car;
   placeOnTrack(car, track, car.trackIndex);
+  Object.assign(car, { boostCooldown, boostRechargeTime });
 }
 
 export function repairCar(car: CarState): void {

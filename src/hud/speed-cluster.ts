@@ -18,6 +18,7 @@ export const CLUSTER = {
   fillDigits: 3,
   damageFrom: 0.01,
   damageBadFrom: 0.5,
+  repairFrom: 0.25,
 } as const;
 
 export type NitroState = 'firing' | 'cooling' | 'refill' | 'ready';
@@ -54,6 +55,10 @@ export const dash = (share: number): string => `${share.toFixed(CLUSTER.fillDigi
 
 export const damageText = (damage: number): string => (damage < CLUSTER.damageFrom ? '' : `Damage ${Math.round(damage * 100)}%`);
 
+export const needsRepair = (damage: number): boolean => damage >= CLUSTER.repairFrom;
+
+export const repairText = (damage: number, touch: boolean): string => (needsRepair(damage) ? `${touch ? 'Reset' : 'R'} repairs` : '');
+
 function meterArc(from: number, to: number, className: string): { readonly rail: SVGPathElement; readonly fill: SVGPathElement; set(share: number): void } {
   const d = arcPath(from, to, CLUSTER.radius);
   const rail = shape('path', { class: `rail ${className}`, d }), fill = shape('path', { class: `fill ${className}`, d, pathLength: 1, 'stroke-dasharray': dash(0) });
@@ -70,7 +75,7 @@ function meterArc(from: number, to: number, className: string): { readonly rail:
   };
 }
 
-export function createSpeedCluster(): SpeedCluster {
+export function createSpeedCluster(touch: boolean): SpeedCluster {
   const element = make('div', 'speedo drive-block');
   const dial = shape('svg', { class: 'dial', viewBox: '-100 -100 200 200', 'aria-hidden': 'true' });
   const [from, to] = CLUSTER.tach, span = (to - from) / CLUSTER.segments;
@@ -83,7 +88,8 @@ export function createSpeedCluster(): SpeedCluster {
 
   const speed = make('span', 'speed', '0'), unit = createSwapText('unit', speedUnit(UNITS.current)), gear = createSwapText('gear', '1');
   element.append(dial, speed, unit.element, gear.element, createHudIcon('nitro', 'hud-icon nitro-icon'));
-  const damage = createSwapText('damage drive-block');
+  const damage = make('div', 'damage drive-block'), share = createSwapText('damage-share'), repair = createSwapText('damage-repair');
+  damage.append(share.element, repair.element);
   const revs: SpringState = { x: 0, v: 0 }, charge: SpringState = { x: 0, v: 0 };
   let speedText = '0', lastKmh = 0;
 
@@ -100,7 +106,7 @@ export function createSpeedCluster(): SpeedCluster {
 
   return {
     element,
-    damage: damage.element,
+    damage,
     sweep(view, dt) {
       stepSpring(revs, view.rpm, UI_SPRINGS.snappy, dt);
       stepSpring(charge, view.boost, UI_SPRINGS.snappy, dt);
@@ -113,8 +119,9 @@ export function createSpeedCluster(): SpeedCluster {
       gear.set(view.reversing ? 'R' : String(view.gear + 1));
       element.classList.toggle('redline', view.rpm >= CLUSTER.redFrom && !view.reversing);
       element.dataset['nitro'] = nitroStateOf(view.boost, view.boosting, view.boostCooldown ?? 0);
-      damage.set(damageText(view.damage));
-      damage.element.classList.toggle('bad', view.damage >= CLUSTER.damageBadFrom);
+      share.set(damageText(view.damage));
+      repair.set(repairText(view.damage, touch));
+      share.element.classList.toggle('bad', view.damage >= CLUSTER.damageBadFrom);
     },
   };
 }

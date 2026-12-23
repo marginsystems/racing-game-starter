@@ -56,8 +56,11 @@
 .nitro-icon { bottom: calc(9 * var(--part)); color: var(--accent); transition: opacity var(--fade), transform var(--move); }
 .speedo:is([data-nitro='refill'], [data-nitro='cooling']) .nitro-icon { opacity: 0.4; }
 .speedo[data-nitro='firing'] .nitro-icon { transform: scale(1.2); }
-.damage { justify-items: end; transition: opacity var(--fade), transform var(--move), color var(--fade); }
-.damage.bad { color: var(--red); }
+.damage { display: grid; justify-items: end; }
+.damage .swap { justify-items: end; min-height: 1lh; }
+.damage-share { transform: translateY(100%); transition: transform var(--move), color var(--fade); }
+.hud.hurt .damage-share { transform: none; }
+.damage-share.bad { color: var(--red); }
 
 .callouts {
   position: absolute;

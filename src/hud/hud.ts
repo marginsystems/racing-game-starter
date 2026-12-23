@@ -16,7 +16,7 @@ import type { QualityChoice } from './quality-control.ts';
 import { clockText, createLapReadout, createScoreReadout, type LapView, type ScoreView } from './race-readout.ts';
 import { createRadioToast } from './radio-toast.ts';
 import { createSettingsPanel } from './settings-panel.ts';
-import { createSpeedCluster, type ClusterView } from './speed-cluster.ts';
+import { createSpeedCluster, needsRepair, type ClusterView } from './speed-cluster.ts';
 import type { TrackOption } from './track-picker.ts';
 
 export type { ToastTone } from './callouts.ts';
@@ -112,7 +112,7 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
   const lobby = createLobby({ tracks: options, current: first, paints, paint, courseOf });
   const pause = createPauseMenu();
   const settings = createSettingsPanel({ storage: localStorageOrNull(), tiers: QUALITY_TIERS.map((tier) => tier.name) });
-  const cluster = createSpeedCluster(), map = createCourseMap(), lap = createLapReadout(), score = createScoreReadout();
+  const cluster = createSpeedCluster(touch), map = createCourseMap(), lap = createLapReadout(), score = createScoreReadout();
   const callouts = createCallouts(touch), radio = createRadioToast(), frameRate = createFrameRate(settings.frameRate);
   const swipe = make('div', 'venue-swipe');
   map.setCourse(courseOf(first));
@@ -227,6 +227,7 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
       if (textDue > 0) return;
       textDue = HUD.textSeconds;
       cluster.write(view);
+      root.classList.toggle('hurt', needsRepair(view.damage));
       lap.write(view);
       score.write(view);
       callouts.write(view, mode === 'racing');

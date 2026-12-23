@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { CAR } from '../../sim/coastline/drive.ts';
 import { fake, withFakeDom } from '../../test/fake-dom.ts';
 import { UNITS } from '../units.ts';
-import { createSpeedCluster, damageText, dash, nitroStateOf, segmentFill, type ClusterView } from './speed-cluster.ts';
+import { CLUSTER, createSpeedCluster, damageText, dash, needsRepair, nitroStateOf, repairText, segmentFill, type ClusterView } from './speed-cluster.ts';
 
 const VIEW: ClusterView = { speedKmh: 160.9344, gear: 2, reversing: false, rpm: 0.5, boost: 1, boosting: false, damage: 0 };
 
@@ -30,7 +30,7 @@ test('damage stays off the screen until there is some', () => {
 test('the number is followed by its unit, and both change at once with the setting', () => {
   withFakeDom(() => {
     UNITS.set('mph');
-    const cluster = createSpeedCluster(), element = fake(cluster.element);
+    const cluster = createSpeedCluster(false), element = fake(cluster.element);
     cluster.write(VIEW);
     const speed = element.byClass('speed')[0], unit = element.byClass('unit')[0];
     assert.equal(speed?.textContent, '100');
@@ -40,5 +40,29 @@ test('the number is followed by its unit, and both change at once with the setti
     assert.equal(speed?.textContent, '161');
     assert.match(unit?.textContent ?? '', /km\/h$/);
     UNITS.set('mph');
+  });
+});
+
+test('damage worth stopping for says how to repair it, with keys and with touch', () => {
+  const least = CLUSTER.repairFrom;
+  assert.equal(needsRepair(least - 0.01), false);
+  assert.equal(needsRepair(least), true);
+  for (const [touch, words] of [[false, 'R repairs'], [true, 'Reset repairs']] as const) {
+    assert.deepEqual([0, 0.24, 0.25, 1].map((damage) => repairText(damage, touch)), ['', '', words, words]);
+  }
+});
+
+test('the repair line comes under the number and goes with the damage', () => {
+  withFakeDom(() => {
+    const cluster = createSpeedCluster(false), damage = fake(cluster.damage);
+    const shown = (): string[] => damage.children.map((line) => line.children.filter((text) => !text.classes.has('after')).at(-1)?.textContent ?? '');
+    cluster.write({ ...VIEW, damage: 0.24 });
+    assert.deepEqual(shown(), ['Damage 24%', '']);
+    cluster.write({ ...VIEW, damage: 0.97 });
+    assert.deepEqual(shown(), ['Damage 97%', 'R repairs']);
+    assert.equal(damage.byClass('damage-share')[0]?.classes.has('bad'), true);
+    cluster.write(VIEW);
+    assert.deepEqual(shown(), ['', '']);
+    assert.equal(damage.byClass('damage-share')[0]?.classes.has('bad'), false);
   });
 });

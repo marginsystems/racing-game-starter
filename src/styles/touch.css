@@ -14,8 +14,9 @@
   background: var(--glass);
   touch-action: none;
   pointer-events: none;
-  transition: transform var(--move), background-color var(--quick);
+  transition: transform var(--move), background-color var(--quick), color var(--fade);
 }
+.hud.hurt .touch-button[data-code='KeyR'] { color: var(--accent); }
 .touch-button .hud-icon { width: 24px; height: 24px; }
 .touch-button.big .hud-icon { width: 32px; height: 32px; }
 .touch-button.down { transform: scale(0.93); background: var(--fill-on); }
@@ -37,6 +38,7 @@
   .hud:has(.perf.on) .bottom-left { top: calc(var(--ceiling) + 94px); }
   .bottom-left, .callouts { transition: top var(--fade); }
   .bottom-right { right: auto; left: var(--side); bottom: calc(var(--floor) + var(--pedal) + 10px); flex-direction: row-reverse; align-items: flex-end; }
+  .damage, .damage .swap { justify-items: start; }
   .radio-words { max-width: 42vw; }
   .radio-words .swap { max-width: 100%; overflow: hidden; }
   .callouts { top: calc(var(--ceiling) + 48px); width: max-content; max-width: calc(100vw - 2 * var(--side)); }
@@ -50,6 +52,7 @@
 @media (pointer: coarse) and (orientation: portrait) {
   .touch-cluster.drive { display: grid; grid-template: 50px var(--pedal) / min(58px, 17vw) var(--pedal); align-items: stretch; }
   .touch-cluster.drive .touch-button { min-width: 0; height: auto; }
+  .damage { align-self: flex-start; }
   .callouts { top: calc(var(--ceiling) + 178px); }
 }
 

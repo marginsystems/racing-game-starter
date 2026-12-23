@@ -2,7 +2,7 @@ import { soundLocked } from './audio/silent.ts';
 import * as THREE from 'three';
 import { createCar, IDLE_INPUT, moveAlongTrack, repairCar, resetToTrack, type CarInput } from '../sim/car.ts';
 import { createJumpMeter } from '../sim/mirage/jump-meter.ts';
-import { createDriftScore, stepDriftScore } from '../sim/drift-score.ts';
+import { createDriftScore, dropDrift, stepDriftScore } from '../sim/drift-score.ts';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../sim/math.ts';
 import { createRace, stepRace } from '../sim/race.ts';
 import { wheelSurface } from '../sim/track-surface.ts';
@@ -225,12 +225,14 @@ async function boot(): Promise<void> {
   let perfDue = 0;
   let drawnAt = { x: car.x, z: car.z, yaw: car.yaw };
 
-  function mend(): void {
+  function mend(): boolean {
+    const broken = car.damage > 0 || debris.count > 0;
     repairCar(car);
     drive.reset(car);
     active.carVisual.damage.repair();
     active.carVisual.resetRide();
     debris.clear();
+    return broken;
   }
 
   function resetRace(): void {
@@ -362,6 +364,12 @@ async function boot(): Promise<void> {
     previous = { x: car.x, z: car.z, yaw: car.yaw };
   }
 
+  function loseDrift(repaired: boolean): void {
+    audio.play('drift-fail', 0.7);
+    hud.driftFailed();
+    hud.toast(`Drift lost${repaired ? '  ·  repaired' : ''}`, 'bad');
+  }
+
   function crash(): void {
     const impact = car.impact;
     const loudness = MIX.impact * clamp(impact / 16, 0.3, 1);
@@ -420,16 +428,11 @@ async function boot(): Promise<void> {
       hud.driftBanked();
       hud.toast(`${driftEvent.best ? 'Best drift  +' : '+'}${driftEvent.points.toLocaleString('en-US')}`, driftEvent.best ? 'best' : 'good');
     }
-    if (driftEvent?.kind === 'fail' && driftEvent.lost > 0) {
-      audio.play('drift-fail', 0.7);
-      hud.driftFailed();
-      hud.toast('Drift lost', 'bad');
-    }
+    if (driftEvent?.kind === 'fail' && driftEvent.lost > 0) loseDrift(false);
 
     const raceEvent = stepRace(race, car.distance, active.track.length, STEP);
     if (raceEvent?.kind === 'lap') {
-      const repaired = car.damage > 0 || debris.count > 0;
-      mend();
+      const repaired = mend();
       audio.play(raceEvent.best ? 'best-lap' : 'lap-complete', 0.8);
       hud.toast(`${raceEvent.best ? 'Best lap' : 'Lap'}  ${clockText(raceEvent.seconds)}${repaired ? '  ·  repaired' : ''}`, raceEvent.best ? 'best' : 'good');
     }
@@ -598,8 +601,10 @@ async function boot(): Promise<void> {
     }
     if (controls.consume('KeyR') && mode === 'racing') {
       resetToTrack(car, active.track);
-      drive.reset(car);
+      const repaired = mend();
       backOnTrack();
+      if (dropDrift(drift) > 0) loseDrift(repaired);
+      else if (repaired) hud.toast('Repaired', 'good');
     }
 
     if (mode === 'countdown') {

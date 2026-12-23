@@ -42,12 +42,14 @@ function endRun(score: DriftScore): void {
   score.grace = 0;
 }
 
+export function dropDrift(score: DriftScore): number {
+  const lost = Math.round(score.current);
+  endRun(score);
+  return lost;
+}
+
 export function stepDriftScore(score: DriftScore, sample: DriftSample, dt: number): DriftEvent | null {
-  if (score.active && sample.impact > DRIFT_SCORE.failImpact) {
-    const lost = Math.round(score.current);
-    endRun(score);
-    return { kind: 'fail', lost };
-  }
+  if (score.active && sample.impact > DRIFT_SCORE.failImpact) return { kind: 'fail', lost: dropDrift(score) };
   const sliding = Math.abs(sample.slip) > DRIFT_SCORE.minSlip && sample.speed > DRIFT_SCORE.minSpeed && sample.grounded !== false;
   if (sliding) {
     const started = !score.active;

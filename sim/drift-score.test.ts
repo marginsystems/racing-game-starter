@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDriftScore, DRIFT_SCORE, stepDriftScore, type DriftEvent, type DriftSample } from './drift-score.ts';
+import { createDriftScore, DRIFT_SCORE, dropDrift, stepDriftScore, type DriftEvent, type DriftSample } from './drift-score.ts';
 
 const DT = 1 / 120;
 const SLIDE: DriftSample = { slip: 0.6, speed: 25, onRoad: true, impact: 0 };
@@ -54,4 +54,19 @@ test('off-road slides score while grounded, and airborne slides do not score', (
   const airborne = createDriftScore();
   assert.deepEqual(run(airborne, { ...SLIDE, onRoad: false, grounded: false }, 2), []);
   assert.equal(airborne.current, 0);
+});
+
+test('a run dropped by a reset banks nothing, and the next one starts from zero', () => {
+  const score = createDriftScore();
+  run(score, SLIDE, 6);
+  assert.ok(dropDrift(score) > 500);
+  assert.deepEqual([score.active, score.current, score.multiplier, score.total, score.best], [false, 0, 1, 0, 0]);
+  assert.deepEqual(run(score, STRAIGHT, DRIFT_SCORE.graceSeconds + 0.5), []);
+  assert.equal(score.total, 0);
+  assert.deepEqual(run(score, SLIDE, 0.5)[0], { kind: 'start' });
+  assert.ok(score.current < 500);
+});
+
+test('a reset without a run loses nothing', () => {
+  assert.equal(dropDrift(createDriftScore()), 0);
 });
