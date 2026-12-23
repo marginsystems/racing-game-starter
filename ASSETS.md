@@ -121,3 +121,4 @@ The game is a trimmed copy of [Rainline](https://github.com/marginsystems/rainli
 | `src/styles/fonts/barlow-condensed-600.woff2` | [Barlow, Jeremy Tribby](https://github.com/jpt/barlow), Latin WOFF2 from Google Fonts | None | [SIL OFL 1.1](public/fonts/barlow-ofl.txt) |
 | `src/styles/fonts/barlow-condensed-800.woff2` | [Barlow, Jeremy Tribby](https://github.com/jpt/barlow), Latin WOFF2 from Google Fonts | None | [SIL OFL 1.1](public/fonts/barlow-ofl.txt) |
 | `public/favicon.svg` | Drawn for this game |  | CC0 1.0 |
+| `public/share/*.jpg` | Pictures of the game itself, made with `node .github/share.mjs <project folder> <picture folder>` |  | Shows the models and textures listed here, under their licenses |

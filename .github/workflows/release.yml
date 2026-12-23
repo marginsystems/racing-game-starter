@@ -21,6 +21,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - run: node test/built-page.mjs
       - name: Pack the ready game, and its packages apart
         run: |
           pack() { tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='2026-01-01' -cf - "$@" | gzip -n; }

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { gameServer } from '../serve.mjs';
+import { gameServer, withOwnAddress } from '../serve.mjs';
 
 const script = 'const lap = 1;\n'.repeat(400);
 const song = Buffer.from(Array.from({ length: 1000 }, (_, index) => index % 251));
@@ -31,6 +31,7 @@ before(async () => {
   await writeFile(join(folder, 'secret.txt'), 'secret');
   await writeFile(join(folder, 'dist', 'index.html'), '<title>Game</title>');
   await writeFile(join(folder, 'dist', 'assets', 'main-1a2b.js'), script);
+  await writeFile(join(folder, 'dist', 'shared.html'), '<title>Game</title><meta property="og:image" content="share.jpg" />');
   await writeFile(join(folder, 'dist', 'song.ogg'), song);
   await writeFile(join(folder, 'dist', 'car.glb'), song);
   await writeFile(join(folder, 'dist', 'empty.bin'), '');
@@ -58,6 +59,19 @@ test('the page, its script and its models have the right types and cache rules',
   assert.equal(main.body.toString(), script);
   assert.equal((await get('/car.glb')).headers['content-type'], 'model/gltf-binary');
   assert.equal((await get('/empty.bin')).body.length, 0);
+});
+
+test('the share picture gets the address the page was asked at', async () => {
+  const page = (address: string): string => `<title>Game</title><meta property="og:image" content="${address}" />`;
+  for (const own of ['share.jpg', './share.jpg', '/share.jpg']) {
+    assert.equal(withOwnAddress(page(own), { host: '127.0.0.1:4000', 'x-forwarded-host': 'night-race.example.app', 'x-forwarded-proto': 'https' }), page('https://night-race.example.app/share.jpg'));
+  }
+  assert.equal(withOwnAddress(page('share.jpg'), { host: 'localhost:4173' }), page('http://localhost:4173/share.jpg'));
+  assert.equal(withOwnAddress(page('share.jpg'), { host: 'night-race.example.app' }), page('https://night-race.example.app/share.jpg'));
+  for (const host of ['a"><script>', 'a/b', '', 'a b']) assert.equal(withOwnAddress(page('share.jpg'), { host }), page('share.jpg'));
+  for (const other of ['https://cdn.example.com/a.jpg', '//cdn.example.com/a.jpg', 'data:image/png,']) assert.equal(withOwnAddress(page(other), { host: 'a.example.app' }), page(other));
+  const served = await get('/shared.html', { 'x-forwarded-host': 'night-race.example.app', 'x-forwarded-proto': 'https', 'accept-encoding': 'br' });
+  assert.equal(brotliDecompressSync(served.body).toString(), page('https://night-race.example.app/share.jpg'));
 });
 
 test('text is compressed for a browser that takes it, and sound is not', async () => {

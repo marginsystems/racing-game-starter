@@ -45,6 +45,17 @@ export function encodingFor(header, extension) {
   return ['br', 'gzip'].find((name) => accepted.includes(name)) ?? null;
 }
 
+const PLAIN_HOST = /^[a-z0-9.-]+(?::\d+)?$/i;
+const THIS_MACHINE = /^(?:localhost|127\.0\.0\.1)(?::|$)/;
+const OWN_PICTURE = /(<meta property="og:image" content=")(?![a-z]+:|\/\/)(?:\.?\/)?/;
+
+export function withOwnAddress(page, headers) {
+  const host = headers['x-forwarded-host'] ?? headers.host ?? '';
+  if (!PLAIN_HOST.test(host)) return page;
+  const scheme = headers['x-forwarded-proto'] === 'https' || !THIS_MACHINE.test(host) ? 'https' : 'http';
+  return page.replace(OWN_PICTURE, (_, before) => `${before}${scheme}://${host}/`);
+}
+
 async function fileAt(root, url) {
   try {
     const path = decodeURIComponent(new URL(url, 'http://game').pathname);
@@ -83,6 +94,11 @@ export async function gameServer(folder) {
       ...(PACKED.has(extension) ? { vary: 'accept-encoding' } : { 'accept-ranges': 'bytes' }),
     };
     if (request.headers['if-none-match'] === headers.etag) return response.writeHead(304, headers).end();
+    if (extension === '.html') {
+      const page = Buffer.from(withOwnAddress(await readFile(file, 'utf8'), request.headers));
+      const body = encoding ? await packers[encoding](page) : page;
+      return response.writeHead(200, { ...headers, ...(encoding ? { 'content-encoding': encoding } : {}), 'content-length': body.length }).end(request.method === 'HEAD' ? undefined : body);
+    }
     if (encoding) {
       const body = await pack(`${file} ${version} ${encoding}`, file, encoding);
       return response.writeHead(200, { ...headers, 'content-encoding': encoding, 'content-length': body.length }).end(request.method === 'HEAD' ? undefined : body);
