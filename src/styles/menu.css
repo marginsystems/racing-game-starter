@@ -126,7 +126,7 @@
 }
 
 @media (max-width: 760px), (pointer: coarse) {
-  .menu { left: max(18px, env(safe-area-inset-left)); bottom: var(--floor); width: min(356px, calc(100vw - 36px)); }
+  .menu { left: max(18px, env(safe-area-inset-left) + 10px); bottom: var(--floor); width: min(356px, calc(100vw - 36px)); }
   .menu .keys { display: none; }
 }
 
