@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GAME, LIMITS, longestWord, readSettings, SKY_NAMES, storageKey } from './game.ts';
+import settings from '../game.json' with { type: 'json' };
+import { GAME, LIMITS, longestWord, readSettings, settingsInPage, storageKey } from './game.ts';
 import { CAR_PAINTS, paintById } from './world/car-model.ts';
 
-test('the game settings are complete', () => {
-  assert.ok(GAME.name.trim().length > 0);
-  assert.ok(GAME.tagline.trim().length > 0);
-  assert.match(GAME.paint, /^#[0-9a-f]{6}$/i);
-  assert.equal(typeof GAME.rain, 'boolean');
-  assert.ok(SKY_NAMES.includes(GAME.sky));
-  for (const setting of ['speed', 'nitro'] as const) assert.ok(GAME[setting] >= LIMITS[setting][0] && GAME[setting] <= LIMITS[setting][1]);
+test('game.json is complete, and the game takes every value in it as written', () => {
+  assert.ok(settings.name.trim().length > 0);
+  assert.ok(settings.tagline.trim().length > 0);
+  assert.match(settings.paint, /^#[0-9a-f]{6}$/i);
+  assert.deepEqual(readSettings(settings), { ...readSettings({ name: '', tagline: '', paint: '' }), ...settings });
+});
+
+test('the settings come from the page, and a page without them is the sample game', () => {
+  const page = (textContent: string | null) => ({ getElementById: (id: string) => (id === 'game-settings' && textContent !== null ? ({ textContent }) as HTMLElement : null) });
+  const written = settingsInPage(page('{"name":"Neon Drift","tagline":"One lap","paint":"#19c3d6","rain":false}'));
+  assert.deepEqual(readSettings(written), readSettings({ name: 'Neon Drift', tagline: 'One lap', paint: '#19c3d6', rain: false }));
+  for (const none of [undefined, page(null), page(''), page('{}')]) assert.deepEqual(readSettings(settingsInPage(none)), GAME);
 });
 
 test('a short game.json gets the stock car on a wet night, and wild numbers are held to the limits', () => {

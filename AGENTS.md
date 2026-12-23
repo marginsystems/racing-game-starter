@@ -1,17 +1,18 @@
 # Racing game
 
-A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two courses, Midnight Loop (a city at night) and Mirage Coast (a coast road by day, dusk and night). It runs in the browser with no server code. Change it in place: do not rewrite it in another engine or start again from an empty page.
+A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two courses, Midnight Loop (a city at night) and Mirage Coast (a coast road by day, dusk and night). It runs in the browser; `serve.mjs` only hands out the built files. Change it in place: do not rewrite it in another engine or start again from an empty page.
 
 ## Commands
 
-- `npm run build`: checks the types, then writes the site to `dist`. About 10 seconds.
+- `npm run settings`: writes `game.json` into the built page. Under a second, and needs no packages.
+- `npm run build`: checks the types, then writes the site to `dist`. About 10 seconds. If `node_modules` is missing, run `npm ci` first.
 - `npm test`: every test, about a minute on a small machine. Run it after changing code in `sim/` or `src/`.
-- A change to `game.json` alone needs neither. In Mergestorm, publish it: publishing runs the build.
+- A change to `game.json` alone needs neither: run `npm run settings`. In Mergestorm, then publish it.
 - `npm run dev` or `npm start`: serves the game. `npm start` serves `dist`, so build first.
 
 ## The changes people ask for most
 
-`game.json` is built into the page, so build again after a change.
+`game.json` is written into the built page, so run `npm run settings` after a change.
 
 | Asked for | Change |
 | --- | --- |
