@@ -13,11 +13,11 @@ npm ci
 npm run dev
 ```
 
-`npm test` runs the tests. `npm run build` checks the types and writes the site to `dist`. The site is static files, so any web host can serve it.
+`npm test` runs the tests. `npm run build` checks the types and writes the site to `dist`, and `npm start` serves it. The site is static files, so any web host can serve it.
 
 ## Make it yours
 
-`game.json` holds the name, the line under it, the car's first colour, whether it starts in the rain, night or sunset, the car's speed and the strength of the nitro. The rest is ordinary source: [AGENTS.md](AGENTS.md) says where everything is.
+`game.json` holds the name, the line under it, the car's first colour, whether it starts in the rain, night or sunset, the car's speed and the strength of the nitro. After a change to it, `npm run settings` writes it into the built page, with no new build. The rest is ordinary source: [AGENTS.md](AGENTS.md) says where everything is.
 
 ## License
 
