@@ -36,6 +36,7 @@ const packers = {
 export function byteRange(header, size) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
   if (!match || (match[1] === '' && match[2] === '')) return null;
+  if (match[1] !== '' && match[2] !== '' && Number(match[1]) > Number(match[2])) return null;
   const start = match[1] === '' ? Math.max(0, size - Number(match[2])) : Number(match[1]);
   const end = match[1] === '' || match[2] === '' ? size - 1 : Math.min(Number(match[2]), size - 1);
   return start > end || start >= size ? 'outside' : { start, end };
@@ -53,8 +54,8 @@ const OWN_PICTURE = /(<meta property="og:image" content=")(?![a-z]+:|\/\/)([^"]*
 
 export function withOwnAddress(page, headers, path = '/') {
   const host = headers['x-forwarded-host'] ?? headers.host ?? '';
-  if (!PLAIN_HOST.test(host)) return page;
   const scheme = headers['x-forwarded-proto'] === 'https' || !THIS_MACHINE.test(host) ? 'https' : 'http';
+  if (!PLAIN_HOST.test(host) || !URL.canParse(`${scheme}://${host}`)) return page;
   const address = new URL(`${scheme}://${host}`);
   address.pathname = path;
   return page.replace(OWN_PICTURE, (_, before, picture) => `${before}${new URL(picture, address).href}`);

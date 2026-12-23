@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -10,6 +11,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { gameServer, withOwnAddress } from '../serve.mjs';
 
+const readsEveryFile = (process.getuid?.() ?? 0) === 0;
 const script = 'const lap = 1;\n'.repeat(400);
 const song = Buffer.from(Array.from({ length: 1000 }, (_, index) => index % 251));
 let folder = '';
@@ -69,7 +71,7 @@ test('the share picture gets the address the page was asked at', async () => {
   }
   assert.equal(withOwnAddress(page('share.jpg'), { host: 'localhost:4173' }), page('http://localhost:4173/share.jpg'));
   assert.equal(withOwnAddress(page('share.jpg'), { host: 'night-race.example.app' }), page('https://night-race.example.app/share.jpg'));
-  for (const host of ['a"><script>', 'a/b', '', 'a b']) assert.equal(withOwnAddress(page('share.jpg'), { host }), page('share.jpg'));
+  for (const host of ['a"><script>', 'a/b', '', 'a b', '999.1.1.1', '1.2.3.256', 'a.example.app:99999']) assert.equal(withOwnAddress(page('share.jpg'), { host }), page('share.jpg'));
   for (const other of ['https://cdn.example.com/a.jpg', '//cdn.example.com/a.jpg', 'data:image/png,']) assert.equal(withOwnAddress(page(other), { host: 'a.example.app' }), page(other));
   assert.equal(withOwnAddress(page('share/red.jpg'), { host: 'example.app' }, '/games/rain/index.html'), page('https://example.app/games/rain/share/red.jpg'));
   assert.equal(withOwnAddress(page('share/red.jpg'), { host: 'example.app' }, '//elsewhere.example.com/'), page('https://example.app//elsewhere.example.com/share/red.jpg'));
@@ -107,6 +109,7 @@ test('a sound is served in ranges', async () => {
   assert.deepEqual((await get('/song.ogg', { range: 'bytes=990-' })).body, song.subarray(990));
   assert.deepEqual((await get('/song.ogg', { range: 'bytes=-5' })).body, song.subarray(995));
   assert.equal((await get('/song.ogg', { range: 'bytes=2000-' })).status, 416);
+  for (const range of ['bytes=5-3', 'bytes=2000-3', 'bytes=-', 'laps=1-2']) assert.equal((await get('/song.ogg', { range })).status, 200, range);
   assert.equal((await get('/song.ogg')).body.length, 1000);
 });
 
@@ -123,7 +126,7 @@ test('nothing outside the built game is served', async () => {
   }
 });
 
-test('a file that cannot be read fails alone, and is served once it can be read again', async () => {
+test('a file that cannot be read fails alone, and is served once it can be read again', { skip: readsEveryFile && 'this user can read every file' }, async () => {
   const file = join(folder, 'dist', 'assets', 'late.js');
   await writeFile(file, script);
   await chmod(file, 0);
@@ -135,7 +138,7 @@ test('a file that cannot be read fails alone, and is served once it can be read 
   assert.equal(brotliDecompressSync(served.body).toString(), script);
 });
 
-test('a download the browser drops does not leave its file open', async () => {
+test('a download the browser drops does not leave its file open', { skip: !existsSync('/dev/fd') && 'this system does not list open files' }, async () => {
   await writeFile(join(folder, 'dist', 'long.ogg'), Buffer.alloc(30_000_000));
   const open = async () => (await readdir('/dev/fd')).length;
   const before = await open();
