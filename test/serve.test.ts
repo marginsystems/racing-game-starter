@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { setTimeout as wait } from 'node:timers/promises';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { gameServer } from '../serve.mjs';
 
@@ -106,6 +107,25 @@ test('a file that cannot be read fails alone, and is served once it can be read 
   const served = await get('/assets/late.js', { 'accept-encoding': 'br' });
   assert.equal(served.status, 200);
   assert.equal(brotliDecompressSync(served.body).toString(), script);
+});
+
+test('a download the browser drops does not leave its file open', async () => {
+  await writeFile(join(folder, 'dist', 'long.ogg'), Buffer.alloc(30_000_000));
+  const open = async () => (await readdir('/dev/fd')).length;
+  const before = await open();
+  for (let drop = 0; drop < 5; drop++) {
+    await new Promise<void>((resolve, reject) => {
+      const sent = request({ host: '127.0.0.1', port: (server.address() as AddressInfo).port, path: '/long.ogg', agent: false }, (answer) => {
+        answer.once('data', () => { answer.destroy(); resolve(); });
+      });
+      sent.on('error', reject);
+      sent.end();
+    });
+  }
+  let left = await open();
+  for (let tries = 0; left > before && tries < 40; tries++) { await wait(50); left = await open(); }
+  assert.ok(left <= before, `${left - before} files are still open`);
+  assert.equal((await get('/')).status, 200);
 });
 
 test('only reading is allowed, and a HEAD request has no body', async () => {
