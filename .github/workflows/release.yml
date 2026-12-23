@@ -76,11 +76,11 @@ jobs:
           tar -xzf "$RUNNER_TEMP/racing-game.tar.gz" -C "$RUNNER_TEMP/change" --no-same-owner
           tar -xzf "$RUNNER_TEMP/racing-game-packages.tar.gz" -C "$RUNNER_TEMP/change" --no-same-owner
           cd "$RUNNER_TEMP/change"
-          cp dist/index.html "$RUNNER_TEMP/index.html"
+          cp "$RUNNER_TEMP/copy/game.json" game.json
           npm run typecheck
           npm test
           npm run build
-          cmp dist/index.html "$RUNNER_TEMP/index.html"
+          cmp dist/index.html "$RUNNER_TEMP/copy/dist/index.html"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
