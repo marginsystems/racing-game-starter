@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 
 export const SKY_PHOTO = {
-  cloudy: 'hdr/sky-cloudy.webp',
   clear: 'hdr/sky-clear.webp',
   night: 'hdr/sky-night.webp',
   encodeGain: 32,

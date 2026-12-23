@@ -7,6 +7,9 @@ import { MENU_VIEW, menuShot, type ScreenArea } from './menu-view.ts';
 
 export const CHASE = {
   distance: 4.55,
+  maxGrade: 0.2,
+  gradeRate: 4.5,
+  gradeShare: 0.9,
   distancePerSpeed: 0.012,
   farExtraDistance: 2.48,
   farExtraHeight: 0.81,
@@ -128,6 +131,7 @@ export class ChaseCamera {
   confine: ((position: THREE.Vector3) => number) | null = null;
   floats = false;
   menu: ScreenArea | null = null;
+  private grade = 0;
   cabin: THREE.Object3D | null = null;
   private readonly inside = new CabinView();
   private readonly outside = new THREE.Vector3();
@@ -229,7 +233,7 @@ export class ChaseCamera {
     this.trauma = Math.min(1, this.trauma + amount);
   }
 
-  update(camera: THREE.PerspectiveCamera, car: CarState, x: number, z: number, yaw: number, dt: number, altitude = 0): void {
+  update(camera: THREE.PerspectiveCamera, car: CarState, x: number, z: number, yaw: number, dt: number, altitude = 0, grade = 0): void {
     this.placed = true;
     this.seconds += dt;
     if (this.view === 'cockpit' && !this.cabin) this.view = 'chase';
@@ -249,8 +253,10 @@ export class ChaseCamera {
     const shake = this.trauma * this.trauma * CHASE.shakeMetres + speedRumble;
     const t = this.seconds, climb = dt > 0 ? clamp((altitude - this.lastAltitude) / dt, -20, 20) : 0;
     this.lastAltitude = altitude;
-    this.outside.set(this.shown.position.x, this.shown.position.y + this.floatY, this.shown.position.z);
-    this.outsideTarget.set(this.shown.target.x, this.shown.target.y + this.floatLookY, this.shown.target.z);
+    this.grade = this.mode === 'chase' ? damp(this.grade, clamp(grade, -CHASE.maxGrade, CHASE.maxGrade), CHASE.gradeRate, dt) : 0;
+    const uphill = (at: THREE.Vector3): number => ((at.x - x) * Math.sin(yaw) + (at.z - z) * Math.cos(yaw)) * this.grade * CHASE.gradeShare;
+    this.outside.set(this.shown.position.x, this.shown.position.y + this.floatY + uphill(this.shown.position), this.shown.position.z);
+    this.outsideTarget.set(this.shown.target.x, this.shown.target.y + this.floatLookY + uphill(this.shown.target), this.shown.target.z);
     this.inside.step(this.cabin !== null && this.mode === 'chase' && this.view === 'cockpit', dt);
     const riding = this.cabin && this.inside.active ? this.inside.update(this.cabin, { longAccel: car.longAccel, latAccel: car.latAccel, yawRate: car.yawRate, climb }, this.outside, this.outsideTarget, this.lookingBack, dt) : null;
     const { position, target } = riding ?? { position: this.outside, target: this.outsideTarget }, jolt = riding ? shake * 0.35 : shake;

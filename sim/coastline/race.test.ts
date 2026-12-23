@@ -156,10 +156,10 @@ test('a car that meets the rail in flight keeps the pull back to the middle of t
   try {
     moveAlongTrack(car, track, STATION.rampTo - 4);
     const start = sampleAt(track, car.trackIndex);
-    car.x += start.nx * 2.2;
-    car.z += start.nz * 2.2;
-    car.vx = start.tx * 50 + start.nx * 3;
-    car.vz = start.tz * 50 + start.nz * 3;
+    car.x += start.nx * 7;
+    car.z += start.nz * 7;
+    car.vx = start.tx * 50 + start.nx * 6;
+    car.vz = start.tz * 50 + start.nz * 6;
     car.speed = car.forwardSpeed = 50;
     drive.reset(car);
     let outward = 0, met = false;

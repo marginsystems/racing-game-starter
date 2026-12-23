@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { MIRAGE_COAST, ROOF, STATION } from '../../../sim/mirage/course.ts';
+import { deckHeight, MIRAGE_COAST, STATION } from '../../../sim/mirage/course.ts';
 import { WAVES, worldAt } from '../../../sim/mirage/world.ts';
 import { lerp, mod } from '../../../sim/math.ts';
 import { buildTrack, sampleAt } from '../../../sim/track.ts';
 import type { Stage } from '../../render/stage.ts';
 import type { Venue } from '../venue.ts';
-import { loadLight } from './baked.ts';
+import { mirageAssets } from './assets.ts';
+import { lightMeshes } from './baked.ts';
+import { buildBridge } from './bridge.ts';
 import { buildCoast } from './coast.ts';
 import { createMirageUniforms } from './finish.ts';
 import { buildGlimmer } from './glimmer.ts';
@@ -13,21 +15,19 @@ import { buildGround } from './ground.ts';
 import { buildHarbour } from './harbour.ts';
 import { createCarLamps } from './lamps.ts';
 import { buildNight } from './night.ts';
-import { buildPlants } from './plants.ts';
-import { buildBridge } from './ramp.ts';
+import { lightScenery } from './probes.ts';
 import { createMirageSky } from './sky.ts';
-import { buildTown } from './town.ts';
-import { buildTrain } from './train.ts';
 import { buildTunnel } from './tunnel.ts';
 import { buildWater } from './water.ts';
 
 export const MIRAGE = {
-  rainColour: [0.5, 0.58, 0.8],
+  rainColour: [0.62, 0.65, 0.7],
   rainAmount: 0.5,
   rainDensity: 0.4,
   dryWetness: 0,
   wetWetness: 1,
-  roofMirror: [STATION.rampTo - 30, STATION.roofTo + 10],
+  detail: [0.3, 1],
+  fullDetail: 112,
   cityFrom: WAVES.swap.trigger - 2,
   cityUntil: STATION.shoreFrom + 40,
 } as const;
@@ -38,21 +38,21 @@ export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
   const sky = createMirageSky(stage.scene, stage.renderer, shared, shown);
   const ground = buildGround(track, stage.reflection, shared);
   const tunnel = buildTunnel(track, shared);
-  const coast = buildCoast(track, shared);
-  const town = buildTown(track, shared), harbour = buildHarbour(track, shared), plants = buildPlants(track, shared);
-  coast.group.add(town, plants);
-  const city = buildNight(track, shared), train = buildTrain(track, shared, stage.reflection), bridge = buildBridge(track, shared), lamps = createCarLamps(track);
+  const assets = mirageAssets(), coast = buildCoast(track, shared, assets);
+  const harbour = buildHarbour(track, shared);
+  const city = buildNight(track, shared), bridge = buildBridge(track, shared), lamps = createCarLamps(track);
   const water = buildWater(track, stage.waterReflection, shared.uTime);
-  const size = new THREE.Vector2(), glimmer = buildGlimmer(track, () => stage.renderer.getDrawingBufferSize(size).y);
+  const ahead = new THREE.Vector3(), size = new THREE.Vector2(), glimmer = buildGlimmer(track, () => stage.renderer.getDrawingBufferSize(size).y);
   const group = new THREE.Group();
-  group.add(ground.group, tunnel.group, coast.group, city.group, train.group, bridge.group, lamps.group, harbour.group, water.mesh, glimmer.points);
-  const light = loadLight(group, shared);
+  group.add(ground.group, tunnel.group, coast.group, city.group, bridge.group, lamps.group, harbour.group, water.mesh, glimmer.points);
+  lightMeshes(group, shared, assets.light);
+  lightScenery(shared, assets.probes);
   let night = 0;
 
   return {
     track, sky, group,
     road: ground.road,
-    overlays: [water.mesh, glimmer.points, ...ground.overlays, ...ground.glowing, ...tunnel.glowing, ...coast.unshaded, harbour.group, town, plants, ...city.glowing, ...train.glowing, ...bridge.glowing],
+    overlays: [water.mesh, glimmer.points, ...ground.overlays, ...ground.glowing, ...tunnel.glowing, ...coast.unshaded, harbour.group, ...city.glowing, ...bridge.glowing],
     rainColour: MIRAGE.rainColour,
     get rainAmount() { return MIRAGE.rainAmount * night; },
     rainDensity: MIRAGE.rainDensity,
@@ -63,18 +63,17 @@ export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
       night = moment.night;
       shared.uTime.value = performance.now() / 1000;
       shared.uTall.value = view.viewportHeight;
-      light.update(shared.uTime.value);
       sky.setMoment(moment);
       water.update(moment.night, moment.dusk, sky.sunWay);
       stage.reflection.enabled = night > 0;
-      stage.reflection.height = station > MIRAGE.roofMirror[0] && station < MIRAGE.roofMirror[1] ? ROOF.height : 0;
+      stage.reflection.height = deckHeight(station);
       ground.update(station, lerp(MIRAGE.dryWetness, MIRAGE.wetWetness, night));
       tunnel.update(station);
-      coast.update(station, night < 1);
+      stage.camera.getWorldDirection(ahead);
+      coast.update(station, night < 1, { x: view.x, z: view.z, yaw: Math.atan2(ahead.x, ahead.z), detail: lerp(...MIRAGE.detail, Math.min(1, view.treeDetailMetres / MIRAGE.fullDetail)) });
       const lit = station > MIRAGE.cityFrom && station < MIRAGE.cityUntil;
       city.update(station, lit);
-      train.update(station, lit);
-      bridge.update(station, lit);
+      bridge.update(moment.night);
       lamps.update(station);
       glimmer.update(night);
       harbour.update(station);

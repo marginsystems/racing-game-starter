@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { loadBytes } from '../load-bytes.ts';
 import type { MirageUniforms } from './finish.ts';
 
 export const BAKED = {
@@ -7,7 +6,6 @@ export const BAKED = {
   mark: 0x4d494c32,
   header: 72,
   channels: 8,
-  easeSeconds: 0.6,
 } as const;
 
 export interface LitMesh {
@@ -62,23 +60,10 @@ export function spreadLight(lit: readonly LitMesh[], buffer: ArrayBuffer): boole
   return true;
 }
 
-export interface BakedLight {
-  update(seconds: number): void;
-}
-
-export function loadLight(root: THREE.Object3D, shared: MirageUniforms): BakedLight {
+export function lightMeshes(root: THREE.Object3D, shared: MirageUniforms, file: ArrayBuffer | null): void {
   const lit = collectLit(root);
-  let readyAt = Infinity;
   prepareLight(lit);
-  void loadBytes(BAKED.file).then((bytes) => {
-    if (!spreadLight(lit, bytes)) throw new Error(`${BAKED.file} does not match the course`);
-    readyAt = 0;
-  }).catch(console.error);
-  return {
-    update(seconds) {
-      if (readyAt === Infinity) return;
-      if (readyAt === 0) readyAt = seconds;
-      shared.uBaked.value = Math.min(1, (seconds - readyAt) / BAKED.easeSeconds);
-    },
-  };
+  if (!file) return;
+  if (spreadLight(lit, file)) shared.uBaked.value = 1;
+  else console.error(new Error(`${BAKED.file} does not match the course`));
 }

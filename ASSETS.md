@@ -73,10 +73,68 @@ The game is a trimmed copy of [Rainline](https://github.com/marginsystems/rainli
 | `public/circuit/night.sh.bin` | Rainline contributors, Cycles L2 probe grid |  | MIT |
 | `public/circuit/road.bin` | Rainline contributors, baked irradiance across the driving surface |  | MIT |
 | `public/hdr/city_night_512.hdr` | [Modern Buildings Night](https://polyhaven.com/a/modern_buildings_night), Poly Haven | Resized to 512 px | CC0 1.0 |
-| `public/hdr/sky-clear.webp` | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest, Poly Haven | 4K, brightness packed as a logarithm in WebP | CC0 1.0 |
+| `public/hdr/sky-clear.webp` | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest, Poly Haven | 4K, brightness packed as a logarithm in WebP, re-encoded smaller; only the clouds of the Mirage Coast night use it | CC0 1.0 |
 | `public/hdr/sky-night.webp` | [Qwantani Night (Pure Sky)](https://polyhaven.com/a/qwantani_night_puresky) by Greg Zaal and Jarod Guest, Poly Haven |  | CC0 1.0 |
-| `public/hdr/sky-cloudy.webp` | [Kloofendal Overcast (Pure Sky)](https://polyhaven.com/a/kloofendal_overcast_puresky) by Greg Zaal, Poly Haven | 4K, brightness packed as a logarithm in WebP | CC0 1.0 |
-| `public/mirage/light.bin` | Rainline contributors, Cycles light of Mirage Coast by day and by night |  | MIT |
+| `public/mirage/coast/dress.bin` | Rainline contributors, places of every rock, plant, house and pole | Plants nobody can see removed, numbers rounded | MIT |
+| `public/mirage/coast/land.bin` | Rainline contributors, terrain grown around the course | Fewer triangles away from the road | MIT |
+| `public/mirage/coast/probes.bin` | Rainline contributors, directional light probes | Values rounded | MIT |
+| `public/mirage/flora/agave.bin` | Rainline contributors, agave | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/flora/bougain.bin` | Rainline contributors, bougainvillea | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/flora/cypress.bin` | Rainline contributors, cypress | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/flora/grass.bin` | Rainline contributors, dry grass | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/flora/leaf-colour.webp` | Leaves (MIT, own work), with scrub leaves from [Searsia Burchellii](https://polyhaven.com/a/searsia_burchellii) by James Ray Cock and Jenelle van Heerden and [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) by James Ray Cock and Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 for the scanned leaves |
+| `public/mirage/flora/leaf-normal.webp` | Leaves (MIT, own work), with scrub leaves from [Searsia Burchellii](https://polyhaven.com/a/searsia_burchellii) by James Ray Cock and Jenelle van Heerden and [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) by James Ray Cock and Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 for the scanned leaves |
+| `public/mirage/flora/olive.bin` | Rainline contributors, olive tree | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/flora/scrub.bin` | Rainline contributors, hillside scrub | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/flora/umbrella.bin` | Rainline contributors, umbrella pine | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/flora/vine.bin` | Rainline contributors, vine and its post | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/flora/wood-colour.webp` | Bark from [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva and [Searsia Burchellii](https://polyhaven.com/a/searsia_burchellii) by James Ray Cock and Jenelle van Heerden, and post wood from [Rough Wood](https://polyhaven.com/a/rough_wood) by Rob Tuytel, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/flora/wood-normal.webp` | Bark from [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva and [Searsia Burchellii](https://polyhaven.com/a/searsia_burchellii) by James Ray Cock and Jenelle van Heerden, and post wood from [Rough Wood](https://polyhaven.com/a/rough_wood) by Rob Tuytel, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/houses/far-colour.webp` | Baked over [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel and [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal and Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 for the scans, MIT for the rest |
+| `public/mirage/houses/far-mask.webp` | Baked over [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel and [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal and Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 for the scans, MIT for the rest |
+| `public/mirage/houses/far-normal.webp` | Baked over [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel and [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal and Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 for the scans, MIT for the rest |
+| `public/mirage/houses/house-colour.webp` | Baked over [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel and [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal and Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 for the scans, MIT for the rest |
+| `public/mirage/houses/house-normal.webp` | Baked over [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel and [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal and Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 for the scans, MIT for the rest |
+| `public/mirage/houses/house-surface.webp` | Baked over [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel and [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal and Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 for the scans, MIT for the rest |
+| `public/mirage/houses/houses.bin` | Rainline contributors, coast town houses | Fewer triangles and rounded numbers | MIT |
+| `public/mirage/land/mask.webp` | Rainline contributors, rock, wear and scrub of the terrain | Resized and re-encoded as WebP | MIT |
+| `public/mirage/land/normal.webp` | Rainline contributors, slopes of the terrain | Resized and re-encoded as WebP | MIT |
+| `public/mirage/land/sandstone-colour.webp` | [Cliff Side](https://polyhaven.com/a/cliff_side) by James Ray Cock and Jenelle van Heerden and Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/land/sandstone-normal.webp` | [Cliff Side](https://polyhaven.com/a/cliff_side) by James Ray Cock and Jenelle van Heerden and Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/light.bin` | Rainline contributors, Cycles light of Mirage Coast by day and by night | Values rounded | MIT |
+| `public/mirage/poles/fittings-colour.webp` | [Modular Electricity Poles](https://polyhaven.com/a/modular_electricity_poles) by James Ray Cock, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/poles/fittings-normal.webp` | [Modular Electricity Poles](https://polyhaven.com/a/modular_electricity_poles) by James Ray Cock, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/poles/fittings-surface.webp` | [Modular Electricity Poles](https://polyhaven.com/a/modular_electricity_poles) by James Ray Cock, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/poles/pole-colour.webp` | [Modular Electricity Poles](https://polyhaven.com/a/modular_electricity_poles) by James Ray Cock, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/poles/pole-normal.webp` | [Modular Electricity Poles](https://polyhaven.com/a/modular_electricity_poles) by James Ray Cock, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/poles/pole-surface.webp` | [Modular Electricity Poles](https://polyhaven.com/a/modular_electricity_poles) by James Ray Cock, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/poles/poles.bin` | [Modular Electricity Poles](https://polyhaven.com/a/modular_electricity_poles) by James Ray Cock, Poly Haven | Fewer triangles and rounded numbers | CC0 1.0 |
+| `public/mirage/rocks/layer-colour.webp` | [Rock Face 01](https://polyhaven.com/a/rock_face_01) by Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/rocks/layer-normal.webp` | [Rock Face 01](https://polyhaven.com/a/rock_face_01) by Dario Barresi, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/rocks/ledge-colour.webp` | [Rock Face 02](https://polyhaven.com/a/rock_face_02) by Dario Barresi and Rico Cilliers, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/rocks/ledge-normal.webp` | [Rock Face 02](https://polyhaven.com/a/rock_face_02) by Dario Barresi and Rico Cilliers, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/rocks/long-colour.webp` | [Namaqualand Cliff 02](https://polyhaven.com/a/namaqualand_cliff_02) by Dario Barresi and Rico Cilliers, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/rocks/long-normal.webp` | [Namaqualand Cliff 02](https://polyhaven.com/a/namaqualand_cliff_02) by Dario Barresi and Rico Cilliers, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/rocks/rocks.bin` | Meshes of [Namaqualand Cliff 02](https://polyhaven.com/a/namaqualand_cliff_02) by Dario Barresi and Rico Cilliers, [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01) by Jenelle van Heerden and Rico Cilliers, [Rock Face 01](https://polyhaven.com/a/rock_face_01) by Dario Barresi, [Rock Face 02](https://polyhaven.com/a/rock_face_02) by Dario Barresi and Rico Cilliers, all Poly Haven | Fewer triangles and rounded numbers | CC0 1.0 |
+| `public/mirage/rocks/round-colour.webp` | [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01) by Jenelle van Heerden and Rico Cilliers, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/rocks/round-normal.webp` | [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01) by Jenelle van Heerden and Rico Cilliers, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/burchell-leaf-colour.webp` | [Searsia Burchellii](https://polyhaven.com/a/searsia_burchellii) by James Ray Cock and Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/burchell-leaf-normal.webp` | [Searsia Burchellii](https://polyhaven.com/a/searsia_burchellii) by James Ray Cock and Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/burchell.bin` | [Searsia Burchellii](https://polyhaven.com/a/searsia_burchellii) by James Ray Cock and Jenelle van Heerden, Poly Haven | Fewer triangles and rounded numbers | CC0 1.0 |
+| `public/mirage/scans/didelta-leaf-colour.webp` | [Didelta Spinosa](https://polyhaven.com/a/didelta_spinosa) by Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/didelta-leaf-normal.webp` | [Didelta Spinosa](https://polyhaven.com/a/didelta_spinosa) by Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/didelta.bin` | [Didelta Spinosa](https://polyhaven.com/a/didelta_spinosa) by Jenelle van Heerden, Poly Haven | Fewer triangles and rounded numbers | CC0 1.0 |
+| `public/mirage/scans/lucida-leaf-colour.webp` | [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock and Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/lucida-leaf-normal.webp` | [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock and Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/lucida.bin` | [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock and Jenelle van Heerden, Poly Haven | Fewer triangles and rounded numbers | CC0 1.0 |
+| `public/mirage/scans/rooibos-leaf-colour.webp` | [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) by James Ray Cock and Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/rooibos-leaf-normal.webp` | [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) by James Ray Cock and Jenelle van Heerden, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/rooibos.bin` | [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) by James Ray Cock and Jenelle van Heerden, Poly Haven | Fewer triangles and rounded numbers | CC0 1.0 |
+| `public/mirage/scans/straw-leaf-colour.webp` | [Grass Medium 02](https://polyhaven.com/a/grass_medium_02) by Rico Cilliers, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/straw-leaf-normal.webp` | [Grass Medium 02](https://polyhaven.com/a/grass_medium_02) by Rico Cilliers, Poly Haven | Resized and re-encoded as WebP | CC0 1.0 |
+| `public/mirage/scans/straw.bin` | [Grass Medium 02](https://polyhaven.com/a/grass_medium_02) by Rico Cilliers, Poly Haven | Fewer triangles and rounded numbers | CC0 1.0 |
+| `public/mirage/sky/evening.webp` | [Evening Road 01 (Pure Sky)](https://polyhaven.com/a/evening_road_01_puresky) by Jarod Guest and Sergej Majboroda, Poly Haven | Re-encoded as WebP | CC0 1.0 |
+| `public/mirage/sky/sunset.webp` | [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) by Greg Zaal and Jarod Guest, Poly Haven | Re-encoded as WebP | CC0 1.0 |
 | `public/models/cockpit.glb` | Rainline contributors, modelled in Blender | Fewer triangles, Draco compression | MIT |
 | `public/models/strada.glb` | Body and forged wheels adapted from [this model](https://sketchfab.com/models/f61f211f21c442e68fb4a1fc0cc0d6ea) by SDC PERFORMANCE™️, who is not affiliated with this game | Own engine bay, rear, finishes and badges added in Rainline; then fewer triangles, WebP textures and Draco compression | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `public/textures/asphalt_diff.jpg` | [Asphalt 04](https://polyhaven.com/a/asphalt_04), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
@@ -97,21 +155,18 @@ The game is a trimmed copy of [Rainline](https://github.com/marginsystems/rainli
 | `public/textures/concrete_rough.jpg` | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
 | `public/textures/concrete_rough.ktx2` | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete), Poly Haven | ETC1S q210 with lower-left origin and full mip chain | CC0 1.0 |
 | `public/textures/facade_diff.jpg` | [Rectangular Facade Tiles 02](https://polyhaven.com/a/rectangular_facade_tiles_02) by Charlotte Baglioni, Poly Haven | Resized to 512 px | CC0 1.0 |
+| `public/textures/field_soil_diff.jpg` | [Dry Mud Field 001](https://polyhaven.com/a/dry_mud_field_001) by Rob Tuytel and Rico Cilliers, Poly Haven | 1K, JPEG quality 76, soil of Mirage Coast | CC0 1.0 |
+| `public/textures/field_soil_nor_gl.jpg` | [Dry Mud Field 001](https://polyhaven.com/a/dry_mud_field_001) by Rob Tuytel and Rico Cilliers, Poly Haven | 768 px OpenGL normal map, JPEG quality 70 | CC0 1.0 |
 | `public/textures/fir-bough.webp` | [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) by Rico Cilliers and Rob Tuytel, Poly Haven | Cropped bough color and alpha merged into one WebP | CC0 1.0 |
 | `public/textures/fir-tip.webp` | [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) by Rico Cilliers and Rob Tuytel, Poly Haven | Cropped branch tip color and alpha merged into one WebP | CC0 1.0 |
 | `public/textures/grass_diff.jpg` | [Leafy Grass](https://polyhaven.com/a/leafy_grass), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
 | `public/textures/grass_nor_gl.jpg` | [Leafy Grass](https://polyhaven.com/a/leafy_grass), Poly Haven | Re-encoded as JPEG quality 90 | CC0 1.0 |
+| `public/textures/guardrail_diff.jpg` | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02), Poly Haven | 512 px, JPEG quality 78, crash rails of Mirage Coast | CC0 1.0 |
+| `public/textures/guardrail_nor_gl.jpg` | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02), Poly Haven | 512 px OpenGL normal map, JPEG quality 78 | CC0 1.0 |
+| `public/textures/guardrail_rough.jpg` | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02), Poly Haven | 512 px roughness map, JPEG quality 74 | CC0 1.0 |
 | `public/textures/hill_grass_diff.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K JPEG quality 78, circuit verges and Malibu hillsides | CC0 1.0 |
 | `public/textures/hill_grass_nor_gl.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K OpenGL normal, JPEG quality 78 | CC0 1.0 |
 | `public/textures/hill_grass_rough.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K roughness, JPEG quality 78 | CC0 1.0 |
-| `public/textures/hill_rock_diff.jpg` | [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02) by Rob Tuytel, Poly Haven | 512 px, JPEG quality 78, far mountains of Mirage Coast | CC0 1.0 |
-| `public/textures/hill_rock_nor_gl.jpg` | [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02) by Rob Tuytel, Poly Haven | 512 px OpenGL normal map, JPEG quality 78 | CC0 1.0 |
-| `public/textures/road_shoulder_diff.jpg` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, Poly Haven | 1K, JPEG quality 78, roadside of Mirage Coast | CC0 1.0 |
-| `public/textures/road_shoulder_nor_gl.jpg` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, Poly Haven | 1K OpenGL normal map, JPEG quality 78 | CC0 1.0 |
-| `public/textures/road_shoulder_rough.jpg` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, Poly Haven | 512 px roughness map, JPEG quality 78 | CC0 1.0 |
-| `public/textures/rock_diff.jpg` | [Rock Face](https://polyhaven.com/a/rock_face), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
-| `public/textures/rock_nor_gl.jpg` | [Rock Face](https://polyhaven.com/a/rock_face), Poly Haven | Re-encoded as JPEG quality 90 | CC0 1.0 |
-| `public/textures/rock_rough.jpg` | [Rock Face](https://polyhaven.com/a/rock_face), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
 | `public/textures/sidewalk_diff.jpg` | [Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03), Matterfield and Rob Tuytel for Poly Haven | 1024 px sRGB albedo, neutral colour balance, resampled and JPEG compressed | CC0 1.0 |
 | `public/textures/sidewalk_nor_gl.jpg` | [Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03), Matterfield and Rob Tuytel for Poly Haven | 512 px OpenGL tangent normal, resampled and JPEG compressed | CC0 1.0 |
 | `public/textures/sidewalk_rough.jpg` | [Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03), Matterfield and Rob Tuytel for Poly Haven | 512 px linear roughness, resampled and JPEG compressed | CC0 1.0 |

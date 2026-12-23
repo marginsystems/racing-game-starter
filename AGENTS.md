@@ -58,6 +58,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 
 - The city's light is baked for Midnight Loop at night, in `public/circuit/`. If the centre line changes, the road falls back to even light and the walls keep a plain night tone, and the checks in `src/world/circuit-light.test.ts` no longer match: change those checks with the track. Keep a new circuit inside the area in `VOLUME` (`src/world/circuit-light.ts`).
 - Mirage Coast's light is baked in `public/mirage/light.bin` for its buildings and road as they are. If they change, the file no longer fits, the console says so, and the course keeps its live lights without the baked ones. Its tunnel, ramp and jump use the distances in `STATION` (`sim/mirage/course.ts`): change them together with `SECTIONS`.
+- Mirage Coast's land, rocks, plants, houses and poles are placed for its road, in `public/mirage/coast/land.bin` and `dress.bin`. There is no tool here to place them again: if you move that road, they stay where they are, and `test/mirage-assets.test.ts` fails when one ends up on it.
 - Only Mirage Coast's own code and files may load `public/mirage/`, so the first race stays quick to load.
 - Distances are in metres and speeds in metres per second. The physics runs on a fixed step, separate from drawing.
 - Saved choices use the key prefix in `src/game.ts`.

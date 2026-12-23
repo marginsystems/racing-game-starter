@@ -7,8 +7,8 @@ export const SURFACES = {
   scanDeadlineMs: 6000,
 } as const;
 
-export const SCANNED_SURFACES = ['asphalt', 'brick', 'concrete', 'hill_grass', 'road_shoulder', 'rock', 'sidewalk', 'stucco'] as const;
-export const MATTE_SURFACES = ['bark', 'grass', 'hill_rock'] as const;
+export const SCANNED_SURFACES = ['asphalt', 'brick', 'concrete', 'guardrail', 'hill_grass', 'sidewalk', 'stucco'] as const;
+export const MATTE_SURFACES = ['bark', 'grass'] as const;
 export type ScannedSurface = (typeof SCANNED_SURFACES)[number];
 export type MatteSurface = (typeof MATTE_SURFACES)[number];
 

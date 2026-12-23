@@ -29,3 +29,9 @@ test('debris settles on the ground, expires old pieces while keeping newer ones,
   assert.equal(debris.count, 0);
   assert.equal(debris.object.count, 0);
 });
+
+test('the pieces have colours before the first hit, so the loading frame builds their shader', () => {
+  const debris = new Debris();
+  assert.equal(debris.object.instanceColor?.count, DEBRIS.capacity);
+  assert.equal(debris.object.count, 0);
+});

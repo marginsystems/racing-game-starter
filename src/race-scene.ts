@@ -28,6 +28,7 @@ export interface RaceSceneOptions {
   readonly stage: Stage;
   readonly smoke: Particles;
   readonly sparks: Particles;
+  readonly flames: Particles;
   readonly paint: string;
 }
 
@@ -40,7 +41,11 @@ export interface RaceScenes {
 
 const BUILDERS: Readonly<Record<VenueId, () => Promise<(stage: Stage, shown: boolean) => Venue>>> = {
   city: async () => buildCityVenue,
-  mirage: async () => (await import('./world/mirage/venue.ts')).buildMirageVenue,
+  mirage: async () => {
+    const { prepareMirage } = await import('./world/mirage/assets.ts'), loading = prepareMirage(), { buildMirageVenue } = await import('./world/mirage/venue.ts');
+    await loading;
+    return buildMirageVenue;
+  },
 };
 
 export async function paintedWhenLoaded<T extends { setPaint(id: string): void }>(loading: Promise<T>, paint: () => string): Promise<T> {
@@ -49,7 +54,7 @@ export async function paintedWhenLoaded<T extends { setPaint(id: string): void }
   return loaded;
 }
 
-export async function openRaceScenes(first: VenueInfo, { stage, smoke, sparks, paint }: RaceSceneOptions): Promise<RaceScenes> {
+export async function openRaceScenes(first: VenueInfo, { stage, smoke, sparks, flames, paint }: RaceSceneOptions): Promise<RaceScenes> {
   const built = new Map<VenueId, RaceScene>();
   const skids = new SkidMarks(4);
   skids.object.layers.set(UNREFLECTED_LAYER);
@@ -82,7 +87,7 @@ export async function openRaceScenes(first: VenueInfo, { stage, smoke, sparks, p
   const mount = (scene: RaceScene): RaceScene => {
     show(scene, true);
     stage.clearAoHidden();
-    for (const overlay of [...scene.venue.overlays, ...carVisual.overlays, skids.object, smoke.object, sparks.object]) stage.hideFromAo(overlay);
+    for (const overlay of [...scene.venue.overlays, ...carVisual.overlays, skids.object, smoke.object, sparks.object, flames.object]) stage.hideFromAo(overlay);
     scene.vehicleProbe.invalidate();
     return scene;
   };
@@ -99,7 +104,7 @@ export async function openRaceScenes(first: VenueInfo, { stage, smoke, sparks, p
       if (next === active) return;
       show(active, false);
       stage.reflection.height = 0;
-      for (const effect of [skids, smoke, sparks]) effect.clear();
+      for (const effect of [skids, smoke, sparks, flames]) effect.clear();
       active = mount(next);
     },
     loadCockpit(paintNow) {

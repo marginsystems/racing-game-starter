@@ -1,5 +1,6 @@
 import { soundLocked } from './silent.ts';
 import { syncPlayer, type RadioTrack } from './radio.ts';
+import { buildTunnelRoom, type TunnelRoom } from './tunnel.ts';
 import { ALL_SOUNDS, engineMix, LOOP_SOUNDS, soundUrls, type LoopSound, type ShotSound, type SoundName } from './sounds.ts';
 
 export const MIX = {
@@ -88,6 +89,8 @@ interface Rig {
   readonly player: HTMLAudioElement;
   readonly radioFilter: BiquadFilterNode;
   readonly master: GainNode;
+  readonly tunnel: TunnelRoom;
+  readonly panel: GainNode;
 }
 
 interface RadioRequest {
@@ -96,6 +99,8 @@ interface RadioRequest {
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+const OPEN_AIR: ReadonlySet<ShotSound> = new Set<ShotSound>(['thunder-1', 'thunder-2']);
+const PANEL_SOUNDS: ReadonlySet<ShotSound> = new Set<ShotSound>(['ui-hover', 'ui-click', 'ui-start', 'countdown-beep', 'countdown-go', 'lap-complete', 'best-lap', 'score-bank', 'combo-up', 'drift-fail', 'radio-static-1', 'radio-static-2']);
 const ENGINE_LAYERS: readonly LoopSound[] = LOOP_SOUNDS.filter((name) => name.startsWith('engine'));
 
 export function musicDuckGain(boosting: boolean): number {
@@ -199,8 +204,8 @@ export function createAudio(): GameAudio {
       master.gain.value = muted ? 0 : MIX.master * volume;
       const compressor = context.createDynamicsCompressor();
       master.connect(compressor).connect(context.destination);
-      const sfx = context.createGain();
-      sfx.connect(master);
+      const tunnel = buildTunnelRoom(context, master), sfx = tunnel.input, panel = context.createGain();
+      panel.connect(master);
 
       const engine = context.createGain();
       const engineHighpass = context.createBiquadFilter();
@@ -231,7 +236,7 @@ export function createAudio(): GameAudio {
       radioFilter.frequency.value = MIX.openRadioHz;
       context.createMediaElementSource(player).connect(radioFilter).connect(music);
 
-      rig = { context, sfx, engine, engineTone, ambience, music, player, radioFilter, master };
+      rig = { context, sfx, engine, engineTone, ambience, music, player, radioFilter, master, tunnel, panel };
       document.addEventListener('visibilitychange', () => settle(context));
       settle(context);
       void boot(rig);
@@ -261,6 +266,7 @@ export function createAudio(): GameAudio {
       setLoop('gravel-loop', !frame.onRoad ? MIX.gravel * clamp01(frame.speed / MIX.gravelSpeedRef) : 0, 0.8 + speed01 * 0.6);
       setLoop('scrape-loop', frame.wallContact ? MIX.scrape * clamp01(frame.speed / MIX.scrapeSpeedRef) : 0, 0.8 + speed01 * 0.5);
       setLoop('nitro-loop', frame.boosting ? MIX.nitro : 0, MIX.nitroBaseRate + speed01 * MIX.nitroSpeedRate);
+      rig.tunnel.set(shelter);
       const now = rig.context.currentTime;
       const targetRadioHz = MIX.openRadioHz + (MIX.tunnelRadioHz - MIX.openRadioHz) * shelter;
       const targetEngineDb = engineToneGain(shelter, frame.boosting, frame.racing, frame.throttle);
@@ -280,7 +286,7 @@ export function createAudio(): GameAudio {
       source.playbackRate.value = rate;
       const gain = rig.context.createGain();
       gain.gain.value = shotVolume;
-      const bus = name.startsWith('thunder') ? rig.ambience : rig.sfx;
+      const bus = OPEN_AIR.has(name) ? rig.ambience : PANEL_SOUNDS.has(name) ? rig.panel : rig.sfx;
       source.connect(gain);
       if (pan === 0) gain.connect(bus);
       else {

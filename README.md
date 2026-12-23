@@ -1,8 +1,8 @@
 # Racing game starter
 
-A 3D drift racing game for the browser, built with [Three.js](https://threejs.org) and TypeScript. It is a complete game: two courses (Midnight Loop, a rainy city at night, and Mirage Coast, a coast road with a tunnel and a jump over a train), car physics with drifting and nitro, drift scoring, lap times, four cameras with a full cockpit, four liveries, a radio, damage, touch controls and automatic graphics quality.
+A 3D drift racing game for the browser, built with [Three.js](https://threejs.org) and TypeScript. It is a complete game: two courses (Midnight Loop, a rainy city at night, and Mirage Coast, a coast road with a tunnel and a jump on a suspension bridge), car physics with drifting and nitro, drift scoring, lap times, four cameras with a full cockpit, four liveries, a radio, damage, touch controls and automatic graphics quality.
 
-It is cut down from [Rainline](https://github.com/marginsystems/rainline), our open source racing game. The car, buildings and textures are compressed, so the first race loads about 13 MB. Mirage Coast loads about 9 MB more, and only when someone picks it.
+It is cut down from [Rainline](https://github.com/marginsystems/rainline), our open source racing game. The car, buildings and textures are compressed, so the first race loads about 13 MB. Mirage Coast loads about 14 MB more, and only when someone picks it.
 
 [Breeze](https://getmergestorm.com) copies this project when someone asks it for a racing game. You can use it on its own too.
 

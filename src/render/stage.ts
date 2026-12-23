@@ -14,7 +14,7 @@ import { skipUnlitDirectLights } from './direct-lights.ts';
 import { ExhaustHeat } from './exhaust-heat.ts';
 import { barrelStrength, edgeBlur, createLensShader, BLOOM_CEILING, bloomCeilingOf, GRADE, guardedHighPass, HDR_CEILING, LENS_ABERRATION, LENS_ASPECT, LENS_BLUR, LENS_DROPS, LENS_DROP_SECONDS, LENS_HEAT_COUNT, LENS_HEAT_STRENGTH, LENS_TIME, LENS_VIGNETTE, LENS_SPEED_LINES, speedLineStrength } from './lens-pass.ts';
 import { budgetedPixelRatio, START_LEVEL, tierAt, type QualityTier } from './quality.ts';
-import { COLOR_ONLY_RESOLVE, PlanarReflection, REFLECTED_LAYER, REFLECTION_MSAA_SAMPLES, MIRROR_LAYER, UNREFLECTED_LAYER, WATER_LAYER } from './reflection.ts';
+import { PlanarReflection, REFLECTED_LAYER, REFLECTION_MSAA_SAMPLES, MIRROR_LAYER, UNREFLECTED_LAYER, WATER_LAYER } from './reflection.ts';
 import { stableShadowReceivers } from './stable-shadows.ts';
 import { msaaSamples } from './quality/msaa-samples.ts';
 import { morphologicalAA } from './quality/morphological-aa.ts';
@@ -27,6 +27,7 @@ import { RearView } from './rear-view.ts';
 import { speedLines } from './quality/speed-lines.ts';
 import { exhaustHeat } from './quality/exhaust-heat.ts';
 import { shutter as tierShutter } from './quality/shutter.ts';
+import { showEverything } from './warm-up.ts';
 
 export const RENDER = {
   exposure: 1.15,
@@ -74,6 +75,7 @@ class SceneAoPass extends GTAOPass {
 
 class MultisampledScenePass extends Pass {
   readonly target: THREE.WebGLRenderTarget;
+  readonly depth: THREE.DepthTexture;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.Camera;
   private readonly source: THREE.IUniform<THREE.Texture | null> = { value: null };
@@ -85,7 +87,8 @@ class MultisampledScenePass extends Pass {
     this.scene = scene;
     this.camera = camera;
     this.needsSwap = false;
-    this.target = new THREE.WebGLRenderTarget(2, 2, { ...COLOR_ONLY_RESOLVE, type: THREE.HalfFloatType, samples, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.depth = new THREE.DepthTexture(2, 2);
+    this.target = new THREE.WebGLRenderTarget(2, 2, { depthTexture: this.depth, resolveStencilBuffer: false, type: THREE.HalfFloatType, samples, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.copyMaterial = new THREE.ShaderMaterial({
       uniforms: { tDiffuse: this.source, opacity: { value: 1 } },
       vertexShader: CopyShader.vertexShader,
@@ -107,18 +110,15 @@ class MultisampledScenePass extends Pass {
   }
 
   override render(renderer: THREE.WebGLRenderer, _writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
-    const direct = this.target.samples === 0;
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
-    renderer.setRenderTarget(direct ? readBuffer : this.target);
+    renderer.setRenderTarget(this.target);
     renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
     renderer.shadowMap.needsUpdate = true;
     renderer.render(this.scene, this.camera);
-    if (!direct) {
-      this.source.value = this.target.texture;
-      renderer.setRenderTarget(readBuffer);
-      this.copy.render(renderer);
-    }
+    this.source.value = this.target.texture;
+    renderer.setRenderTarget(readBuffer);
+    this.copy.render(renderer);
     renderer.autoClear = autoClear;
   }
 
@@ -191,7 +191,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   composer.addPass(bloom);
   const heat = new ExhaustHeat();
   const shutter = new CameraShutter();
-  const lens = new ShaderPass(new THREE.ShaderMaterial(createLensShader(heat, ao.depthTexture, camera.near, camera.far, shutter)));
+  const lens = new ShaderPass(new THREE.ShaderMaterial(createLensShader(heat, scenePass.depth, camera.near, camera.far, shutter)));
   composer.addPass(lens);
   const output = new OutputPass();
   gradeWorldOutput(output.material);
@@ -208,7 +208,6 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   let primeNext = false;
   let lightsStale = false;
   const noLights = new THREE.Object3D();
-  const unculled: THREE.Object3D[] = [];
 
   const setLensUniform = (name: string, value: number): void => {
     const uniform = lens.uniforms[name];
@@ -249,6 +248,16 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     edgeAntialias.enabled = !morphologicalAA(next) && (samples === 0 || ao.enabled);
     reflection.strength.value = reflectionScale(next) > 0 ? 1 : 0;
     resize();
+  }
+
+  function draw(deltaSeconds: number): void {
+    renderer.shadowMap.needsUpdate = false;
+    if (reflectionScale(tier) > 0) reflection.update(renderer, scene, camera);
+    waterReflection.update(renderer, scene, camera);
+    rearView.update(renderer, scene);
+    waterReflection.enabled = false;
+    reflection.enabled = true;
+    composer.render(deltaSeconds);
   }
 
   applyTier(tier);
@@ -307,27 +316,20 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       setLensUniform(LENS_TIME, gradeSeconds);
       dropSeconds += deltaSeconds;
       setLensUniform(LENS_DROP_SECONDS, dropSeconds);
-      if (primeNext) {
-        primeNext = false;
-        scene.traverse((object) => {
-          if (!object.frustumCulled) return;
-          object.frustumCulled = false;
-          unculled.push(object);
-        });
-      }
       if (lightsStale) {
         lightsStale = false;
         renderer.compile(noLights, camera, scene);
       }
-      renderer.shadowMap.needsUpdate = false;
-      if (reflectionScale(tier) > 0) reflection.update(renderer, scene, camera);
-      waterReflection.update(renderer, scene, camera);
-      rearView.update(renderer, scene);
-      waterReflection.enabled = false;
-      reflection.enabled = true;
-      composer.render(deltaSeconds);
-      for (const object of unculled) object.frustumCulled = true;
-      unculled.length = 0;
+      if (primeNext) {
+        primeNext = false;
+        const restore = showEverything(scene), mirrored = [reflection.enabled, waterReflection.enabled] as const;
+        reflection.enabled = waterReflection.enabled = true;
+        draw(0);
+        renderer.getContext().finish();
+        restore();
+        [reflection.enabled, waterReflection.enabled] = mirrored;
+      }
+      draw(deltaSeconds);
     },
   };
 }

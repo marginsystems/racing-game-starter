@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { BAKED, collectLit, prepareLight, spreadLight, takesLight } from './baked.ts';
+import { BAKED, collectLit, lightMeshes, prepareLight, spreadLight, takesLight } from './baked.ts';
+import { createMirageUniforms } from './finish.ts';
 
 function scene(): THREE.Group {
   const group = new THREE.Group(), wall = takesLight(new THREE.Mesh(new THREE.PlaneGeometry(1, 1)));
@@ -39,6 +40,14 @@ test('a file for another course is refused', () => {
   prepareLight(lit);
   assert.ok(!spreadLight(lit, packed(8)));
   assert.ok(!spreadLight(lit, packed(7, 1)));
+});
+
+test('the course is lit before its first frame, and keeps live light without the file', () => {
+  const lit = createMirageUniforms(), live = createMirageUniforms();
+  lightMeshes(scene(), lit, packed(7));
+  lightMeshes(scene(), live, null);
+  assert.equal(lit.uBaked.value, 1);
+  assert.equal(live.uBaked.value, 0);
 });
 
 test('the light file of Mirage Coast is whole', () => {
