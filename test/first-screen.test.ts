@@ -21,6 +21,22 @@ test('the picture shows the car in the nearest colour, in the place the game sta
   ] as const) assert.equal(pictureFor(settings), picture, settings.paint);
 });
 
+test('a paint gets the picture a person would pick for it', () => {
+  for (const [colour, paints] of Object.entries({
+    rose: ['#ff2a6d', '#e91e63', '#ff4d8d', '#ffc0cb'],
+    pink: ['#ff1493', '#ff69b4', '#ff00aa', '#ec4899', '#ff00ff'],
+    red: ['#ff0000', '#e8102a', '#dc143c', '#d90429', '#8b0000', '#ff3b30'],
+    orange: ['#ff4500', '#ff7f50', '#f97316', '#fb5200'],
+    yellow: ['#ffd700', '#ffff00', '#ffbf00', '#ffa400'],
+    green: ['#39ff14', '#00ff00', '#0b3d1e', '#adff2f', '#00ff7f'],
+    teal: ['#00ffff', '#008080', '#40e0d0', '#0d737e'],
+    blue: ['#0000ff', '#0a1a80', '#000080', '#1d3557', '#0052c0'],
+    purple: ['#800080', '#4b0082', '#8a2be2', '#a855f7'],
+    white: ['#ffffff', '#fffdd0', '#808080', '#7a8594', '#c8bea4'],
+    black: ['#000000', '#111827', '#36454f', '#0b0d11'],
+  })) for (const paint of paints) assert.equal(pictureColour(paint), colour, paint);
+});
+
 test('there is a small picture for every colour and place', async () => {
   const folder = new URL('../public/share/', import.meta.url);
   const wanted = PICTURE_PLACES.flatMap((place) => Object.keys(PICTURE_COLOURS).map((colour) => `${place}-${colour}.jpg`));
