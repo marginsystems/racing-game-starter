@@ -45,8 +45,9 @@ function layoutProblems({ above, below }) {
     const label = `${part.className || part.tagName} "${part.textContent.trim().slice(0, 30)}"`;
     const range = document.createRange();
     range.selectNodeContents(part);
+    const spare = getComputedStyle(part).textOverflow === "ellipsis" ? 0.05 : 1;
     for (const line of words.length > 0 ? range.getClientRects() : []) {
-      if (line.right > box.right + 1 || line.left < box.left - 1) found.push(`${label} is cut off`);
+      if (line.right > box.right + spare || line.left < box.left - spare) found.push(`${label} is cut off`);
       if (line.right > window.innerWidth || line.left < 0) found.push(`${label} runs off the page`);
       pieces.push({ part, label, box: { left: line.left, right: line.right, top: line.top + line.height * above, bottom: line.bottom - line.height * below } });
     }
@@ -65,6 +66,10 @@ function layoutProblems({ above, below }) {
     const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
     if (across > 2 && down > 4) found.push(`${a.label} and ${b.label} overlap`);
   }));
+  for (const drawing of shown.filter((part) => part.matches(".course-outline"))) {
+    const name = pieces.find(({ part, whole }) => !whole && part.closest(".track-option") && part.closest(".track-card") === drawing.closest(".track-card"));
+    if (name && drawing.getBoundingClientRect().top < name.box.bottom) found.push(`the course drawing reaches into ${name.label}`);
+  }
   return [...new Set(found)];
 }
 

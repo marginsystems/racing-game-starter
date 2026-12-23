@@ -26,8 +26,9 @@ export function createTrackPicker(options: readonly TrackOption[], current: stri
   element.setAttribute('aria-label', 'Course');
   let active = current;
   const cards = options.map((option) => {
-    const card = make('div', 'track-card'), button = make('button', 'track-option', option.name), course = courseOf(option.id);
+    const card = make('div', 'track-card'), button = make('button', 'track-option'), course = courseOf(option.id);
     button.type = 'button';
+    button.append(make('span', 'track-name', option.name));
     button.addEventListener('click', () => {
       if (option.id === active) return;
       for (const handler of handlers) handler(option.id);

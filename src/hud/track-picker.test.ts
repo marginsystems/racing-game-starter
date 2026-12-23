@@ -12,6 +12,7 @@ test('a card names its course, shows its length and asks only for a change', () 
     picker.onChange((id) => asked.push(id));
     const buttons = fake(picker.element).byClass('track-option');
     assert.deepEqual(buttons.map((button) => button.textContent), ['Midnight Loop', 'Mirage Coast']);
+    assert.deepEqual(fake(picker.element).byClass('track-name').map((name) => name.textContent), ['Midnight Loop', 'Mirage Coast']);
     assert.match(fake(picker.element).byClass('track-length')[0]?.textContent ?? '', /1\.9 mi/);
     assert.equal(fake(picker.element).byClass('track-length').length, 1);
     buttons[0]?.fire('click');

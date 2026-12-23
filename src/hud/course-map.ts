@@ -74,7 +74,7 @@ export function pointOnCourse(points: readonly MapPoint[], share: number): MapPo
 
 export function drawCourse(course: CourseShape, size: number, inset: number): SVGSVGElement {
   const fitted = fitCourse(course.outline, size, inset);
-  const sheet = shape('svg', { class: 'course-outline', viewBox: `0 0 ${fitted.width.toFixed(1)} ${fitted.height.toFixed(1)}`, 'aria-hidden': 'true' });
+  const sheet = shape('svg', { class: 'course-outline', viewBox: `0 0 ${fitted.width.toFixed(1)} ${fitted.height.toFixed(1)}`, preserveAspectRatio: 'xMaxYMax meet', 'aria-hidden': 'true' });
   sheet.append(shape('path', { d: coursePath(fitted.points) }));
   return sheet;
 }
