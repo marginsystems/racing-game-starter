@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COLOR_ONLY_RESOLVE, PlanarReflection, REFLECTION_MSAA_SAMPLES } from './reflection.ts';
+import { PlanarReflection, REFLECTION_MSAA_SAMPLES } from './reflection.ts';
 
 test('the multisampled reflection resolves only its colour, because nothing reads its depth', () => {
   const reflection = new PlanarReflection();

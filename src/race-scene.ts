@@ -35,13 +35,19 @@ export interface RaceScenes {
   readonly active: RaceScene;
   readonly cockpit: Cockpit | null;
   open(info: VenueInfo): Promise<void>;
-  loadCockpit(paint: string): Promise<void>;
+  loadCockpit(paint: () => string): Promise<void>;
 }
 
 const BUILDERS: Readonly<Record<VenueId, () => Promise<(stage: Stage, shown: boolean) => Venue>>> = {
   city: async () => buildCityVenue,
   mirage: async () => (await import('./world/mirage/venue.ts')).buildMirageVenue,
 };
+
+export async function paintedWhenLoaded<T extends { setPaint(id: string): void }>(loading: Promise<T>, paint: () => string): Promise<T> {
+  const loaded = await loading;
+  loaded.setPaint(paint());
+  return loaded;
+}
 
 export async function openRaceScenes(first: VenueInfo, { stage, smoke, sparks, paint }: RaceSceneOptions): Promise<RaceScenes> {
   const built = new Map<VenueId, RaceScene>();
@@ -96,9 +102,8 @@ export async function openRaceScenes(first: VenueInfo, { stage, smoke, sparks, p
       for (const effect of [skids, smoke, sparks]) effect.clear();
       active = mount(next);
     },
-    loadCockpit(colour) {
-      cockpitLoading ??= loadCockpit(stage.rearView.target.texture).then((loaded) => {
-        loaded.setPaint(colour);
+    loadCockpit(paintNow) {
+      cockpitLoading ??= paintedWhenLoaded(loadCockpit(stage.rearView.target.texture), paintNow).then((loaded) => {
         carVisual.root.add(loaded.root);
         cockpit = loaded;
       }).catch((error: unknown) => {

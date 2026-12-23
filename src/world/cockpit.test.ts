@@ -11,8 +11,9 @@ test('a needle rests at one end and stops at the other', () => {
 });
 
 test('the speed needle points at the same place on the dial as the number says in either unit', () => {
-  assert.ok(Math.abs(speedNeedle('mph', 160.9344)) < 1e-9);
-  assert.ok(Math.abs(speedNeedle('kmh', 160)) < 1e-9);
+  const middle = (units: 'mph' | 'kmh'): number => speedDial(units).most / 2;
+  assert.ok(Math.abs(speedNeedle('mph', middle('mph') * 1.609344)) < 1e-9);
+  assert.ok(Math.abs(speedNeedle('kmh', middle('kmh'))) < 1e-9);
   assert.equal(speedNeedle('mph', 0), COCKPIT.sweep[0]);
 });
 

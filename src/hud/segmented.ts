@@ -9,7 +9,7 @@ export interface SegmentOption<T> {
 export interface Segmented<T> {
   readonly element: HTMLElement;
   readonly value: T | null;
-  show(value: T | null): void;
+  show(value: T | null, picked?: boolean): void;
   onPick(handler: (value: T) => void): void;
 }
 
@@ -25,11 +25,11 @@ export function createSegmented<T>(options: readonly SegmentOption<T>[], first: 
   element.style.setProperty('--count', String(options.length));
   const handlers: ((value: T) => void)[] = [];
   const marked = tabs ? 'aria-selected' : 'aria-checked';
-  let at = -1;
+  let at = -1, pickedAt = -1;
 
   const pick = (index: number): void => {
     const option = options[index];
-    if (!option || index === at) return;
+    if (!option || index === pickedAt) return;
     mark(index);
     for (const handler of handlers) handler(option.value);
   };
@@ -50,7 +50,7 @@ export function createSegmented<T>(options: readonly SegmentOption<T>[], first: 
     return button;
   });
   const mark = (index: number): void => {
-    at = index;
+    at = pickedAt = index;
     element.style.setProperty('--at', String(Math.max(0, index)));
     element.classList.toggle('unset', index < 0);
     buttons.forEach((button, i) => {
@@ -64,7 +64,10 @@ export function createSegmented<T>(options: readonly SegmentOption<T>[], first: 
   return {
     element,
     get value() { return options[at]?.value ?? null; },
-    show(value) { mark(options.findIndex((option) => option.value === value)); },
+    show(value, picked = true) {
+      mark(options.findIndex((option) => option.value === value));
+      if (!picked) pickedAt = -1;
+    },
     onPick(handler) { handlers.push(handler); },
   };
 }

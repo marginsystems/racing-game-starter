@@ -1,6 +1,6 @@
 import type { TrackLayout } from '../../sim/track.ts';
 import type { ChaseView } from '../camera/chase-camera.ts';
-import type { ScreenArea } from '../camera/menu-view.ts';
+import { settledArea, type ScreenArea } from '../camera/menu-view.ts';
 import { springEasing, springSeconds, UI_SPRINGS } from '../ui-spring.ts';
 import { QUALITY_TIERS } from '../render/quality.ts';
 import type { VenueId } from '../world/venue.ts';
@@ -157,8 +157,7 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
 
   return {
     menuArea() {
-      const { left, right, top, bottom } = lobby.element.getBoundingClientRect();
-      return { left: left / window.innerWidth, right: right / window.innerWidth, top: top / window.innerHeight, bottom: bottom / window.innerHeight };
+      return settledArea(lobby.element, window.innerWidth, window.innerHeight);
     },
     setMode(next) {
       const before = mode;

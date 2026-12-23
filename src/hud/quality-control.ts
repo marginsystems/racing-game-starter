@@ -69,7 +69,7 @@ export function createQualityControl(storage: Storage | null, names: readonly st
     set: commit,
     force(next) {
       forced = next;
-      picker.show(next);
+      picker.show(next, false);
     },
   };
 }

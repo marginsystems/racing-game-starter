@@ -1,4 +1,3 @@
-import { STATION } from '../../../sim/mirage/course.ts';
 import { sampleAt, type Track } from '../../../sim/track.ts';
 import { between, seededRandom, type Random } from '../random.ts';
 import { FACADE } from './facade.ts';

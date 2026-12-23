@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createCar } from '../../sim/car.ts';
 import { buildTrack, MIDNIGHT_LOOP } from '../../sim/track.ts';
 import { ChaseCamera } from './chase-camera.ts';
-import { MENU_VIEW, type ScreenArea } from './menu-view.ts';
+import { MENU_VIEW, settledArea, type ScreenArea } from './menu-view.ts';
 
 const CAR = { length: 2.27, width: 0.95, height: 1.2 } as const;
 const SCREENS: readonly (readonly [string, number, number, ScreenArea, 'beside' | 'above'])[] = [
@@ -32,3 +32,8 @@ for (const [name, width, height, menu, place] of SCREENS) {
     assert.ok(place === 'beside' ? covered.left > menu.right : covered.bottom < menu.top + 0.05, `the car starts at ${covered.left.toFixed(2)} and ends at ${covered.bottom.toFixed(2)}`);
   });
 }
+
+test('the menu area is where the menu comes to rest, also while it still slides in', () => {
+  const sliding = { offsetLeft: 40, offsetTop: 400, offsetWidth: 360, offsetHeight: 300, getBoundingClientRect: () => ({ left: 40, top: 418, right: 400, bottom: 718 }) };
+  assert.deepEqual(settledArea(sliding, 1000, 800), { left: 0.04, right: 0.4, top: 0.5, bottom: 0.875 });
+});

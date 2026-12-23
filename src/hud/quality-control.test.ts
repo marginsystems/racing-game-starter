@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_QUALITY, nextQualityChoice, parseQualityChoice, qualityLabel, shortQualityLabel } from './quality-control.ts';
+import { fake, withFakeDom } from '../../test/fake-dom.ts';
+import { createQualityControl, DEFAULT_QUALITY, nextQualityChoice, parseQualityChoice, QUALITY_STORAGE_KEY, qualityLabel, shortQualityLabel } from './quality-control.ts';
 
 const NAMES = ['Ultra', 'High', 'Medium', 'Low', 'Minimum'];
 
@@ -32,4 +33,20 @@ test('cycling walks every tier from the top, then Auto, then the top again', () 
 test('the settings row uses short names so six choices fit one line', () => {
   assert.deepEqual([0, 1, 2, 3, 4].map((level) => shortQualityLabel(level, NAMES)), ['Ultra', 'High', 'Med', 'Low', 'Min']);
   assert.equal(shortQualityLabel('auto', NAMES), 'Auto');
+});
+
+test('a quality the game had to use can still be picked by hand and is then remembered', () => {
+  withFakeDom(() => {
+    const kept = new Map<string, string>(), told: unknown[] = [];
+    const storage: Storage = { length: 0, clear: () => kept.clear(), key: () => null, getItem: (key) => kept.get(key) ?? null, removeItem: (key) => { kept.delete(key); }, setItem: (key, value) => { kept.set(key, value); } };
+    const control = createQualityControl(storage, NAMES), minimum = fake(control.element).byClass('segment').at(-1);
+    control.onChange((choice) => told.push(choice));
+    control.force(4);
+    assert.equal(control.choice, 4);
+    assert.equal(kept.size, 0);
+    minimum?.fire('click');
+    minimum?.fire('click');
+    assert.deepEqual(told, [4]);
+    assert.equal(kept.get(QUALITY_STORAGE_KEY), '4');
+  });
 });

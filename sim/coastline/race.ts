@@ -255,10 +255,10 @@ export async function createCircuitDrive(track: Track, power: CarPower = STOCK_P
         body.setRotation(quatFromEulerYXZ(lean.yaw + damp(0, wrapAngle(ahead - lean.yaw), RIG.flightSettle, dt), lean.pitch, lean.roll), true);
         body.setAngvel({ x: spin.x, y: damp(spin.y, 0, RIG.flightSettle, dt), z: spin.z }, true);
       }
-      const guided = guideAlongRails(circuit, circuit.relief, car.trackIndex, at.x, at.z, going.x, going.z, spec.halfWidth);
+      const moving = body.linvel(), guided = guideAlongRails(circuit, circuit.relief, car.trackIndex, at.x, at.z, moving.x, moving.z, spec.halfWidth);
       if (guided) {
         body.setTranslation({ x: guided.x, y: at.y, z: guided.z }, true);
-        body.setLinvel({ x: guided.vx, y: body.linvel().y, z: guided.vz }, true);
+        body.setLinvel({ x: guided.vx, y: moving.y, z: guided.vz }, true);
         const along = quatToEulerYXZ(body.rotation());
         body.setRotation(quatFromEulerYXZ(damp(along.yaw, along.yaw + wrapAngle(guided.yaw - along.yaw), RIG.railAlign, dt), along.pitch, along.roll), true);
       }

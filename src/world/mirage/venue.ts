@@ -29,6 +29,7 @@ export const MIRAGE = {
   wetWetness: 1,
   roofMirror: [STATION.rampTo - 30, STATION.roofTo + 10],
   cityFrom: WAVES.swap.trigger - 2,
+  cityUntil: STATION.shoreFrom + 40,
 } as const;
 
 export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
@@ -70,7 +71,7 @@ export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
       ground.update(station, lerp(MIRAGE.dryWetness, MIRAGE.wetWetness, night));
       tunnel.update(station);
       coast.update(station, night < 1);
-      const lit = station > MIRAGE.cityFrom && station < WAVES.swap.until;
+      const lit = station > MIRAGE.cityFrom && station < MIRAGE.cityUntil;
       city.update(station, lit);
       train.update(station, lit);
       bridge.update(station, lit);
