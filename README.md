@@ -17,7 +17,7 @@ npm run dev
 
 ## Make it yours
 
-`game.json` holds the name, the line under it, the car's first colour, whether it starts in the rain, night or sunset, the car's speed and the strength of the nitro. After a change to it, `npm run settings` writes it into the built page, with no new build. The rest is ordinary source: [AGENTS.md](AGENTS.md) says where everything is.
+`game.json` holds the name, the line under it, the car's first colour, whether it starts in the rain, night or sunset, the car's speed and the strength of the nitro. After a change to it, `npm run settings` writes it into the built page, with no new build. In a fresh clone, run `npm run build` once first. The rest is ordinary source: [AGENTS.md](AGENTS.md) says where everything is.
 
 ## License
 
