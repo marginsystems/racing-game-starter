@@ -4,10 +4,10 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 
 ## Commands
 
-- `npm run settings`: writes `game.json` into the built page. Under a second, and needs no packages.
+- `npm run settings`: writes `game.json` into the built page, `dist/index.html`. Under a second, and needs no packages. The packed game comes built. In a fresh clone there is no `dist` yet: run `npm run build` once first.
 - `npm run build`: checks the types, then writes the site to `dist`. About 10 seconds. If `node_modules` is missing, run `npm ci` first.
 - `npm test`: every test, about a minute on a small machine. Run it after changing code in `sim/` or `src/`.
-- A change to `game.json` alone needs neither: run `npm run settings`. In Mergestorm, then publish it.
+- A change to `game.json` alone needs no new build and no tests once there is a `dist`: run `npm run settings`. In Mergestorm, then publish it.
 - `npm run dev` or `npm start`: serves the game. `npm start` serves `dist`, so build first.
 
 ## The changes people ask for most
@@ -51,7 +51,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 
 - A setting in `game.json`: run `npm run settings` and publish it. No test needs a change: `src/game.test.ts` only checks that every value is there and can be used.
 - Code: `npm run typecheck`, then the test file beside the file you changed, for example `node --test src/hud/lobby.test.ts`. `npm test` runs everything.
-- The stock car's own numbers (`STOCK_CAR` in `sim/coastline/garage.ts`, `CAR` in `sim/coastline/drive.ts`) are pinned by the recorded drives in `sim/coastline/race.test.ts`. If you change that car on purpose, only those fail. Most are stored as a checksum: a failing test prints the new value as `actual`, so copy it over the old one.
+- The stock car's own numbers (`STOCK_CAR` in `sim/coastline/garage.ts`, `CAR` in `sim/coastline/drive.ts`) are pinned by the recorded drives in `sim/coastline/race.test.ts`. If you change that car on purpose, expect those to fail. Most are stored as a checksum: a failing test prints the new value as `actual`, so copy it over the old one.
 
 ## Things that are easy to break
 
