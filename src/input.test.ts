@@ -99,3 +99,33 @@ test('a focused button keeps Enter, Space and the arrows, and the game keeps eve
     else Reflect.deleteProperty(globalThis, 'Element');
   }
 });
+
+test('keys let go during a shortcut with the command key do not stay down', () => {
+  const { target, fire } = fakeWindow();
+  const controls = createControls(target), press = (code: string, repeat = false): void => fire('keydown', { code, repeat, preventDefault() {} });
+  press('KeyW');
+  press('KeyA');
+  press('MetaLeft');
+  press('KeyC');
+  assert.equal(controls.read().throttle, 1);
+  fire('keyup', { code: 'MetaLeft' });
+  assert.equal(controls.read().throttle, 0);
+  assert.equal(controls.read().steer, 0);
+  assert.equal(controls.look().backKey, false);
+  press('KeyW', true);
+  assert.equal(controls.read().throttle, 1);
+  fire('keyup', { code: 'KeyW' });
+  assert.equal(controls.read().throttle, 0);
+});
+
+test('a finger on the gas stays on the gas after a shortcut with the command key', () => {
+  const { target, fire } = fakeWindow();
+  const controls = createControls(target);
+  controls.hold('KeyW');
+  fire('keydown', { code: 'KeyW', repeat: false, preventDefault() {} });
+  fire('keydown', { code: 'MetaRight', repeat: false, preventDefault() {} });
+  fire('keyup', { code: 'MetaRight' });
+  assert.equal(controls.read().throttle, 1);
+  controls.release('KeyW');
+  assert.equal(controls.read().throttle, 0);
+});

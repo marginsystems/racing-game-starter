@@ -6,6 +6,7 @@ const INPUT = {
   lookBackKey: 'KeyC',
   controlKeys: ['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as readonly string[],
   controls: 'button, a, input',
+  commandKeys: ['MetaLeft', 'MetaRight'] as readonly string[],
   buttonThreshold: 0.5,
   throttleButton: 7,
   brakeButton: 6,
@@ -50,16 +51,20 @@ export function keyBelongsToControl(code: string, target: EventTarget | null | u
 }
 
 export function createControls(target: Window): Controls {
-  const held = new Set<string>();
+  const typed = new Set<string>();
+  const touched = new Set<string>();
   const pressed = new Set<string>();
   const padHeld = new Set<number>();
   target.addEventListener('keydown', (event) => {
     if (keyBelongsToControl(event.code, event.target)) return;
     if (event.code === 'Space' || event.code === 'Enter' || event.code.startsWith('Arrow')) event.preventDefault();
     if (!event.repeat) pressed.add(event.code);
-    held.add(event.code);
+    typed.add(event.code);
   });
-  target.addEventListener('keyup', (event) => held.delete(event.code));
+  target.addEventListener('keyup', (event) => {
+    if (INPUT.commandKeys.includes(event.code)) typed.clear();
+    else typed.delete(event.code);
+  });
   let lookX = 0, lookY = 0, lookBack = false, padLookBack = false;
   const onGame = (event: Event): boolean => typeof HTMLCanvasElement !== 'undefined' && event.target instanceof HTMLCanvasElement;
   target.addEventListener('mousemove', (event) => {
@@ -77,13 +82,14 @@ export function createControls(target: Window): Controls {
     if (onGame(event)) event.preventDefault();
   });
   target.addEventListener('blur', () => {
-    held.clear();
+    typed.clear();
+    touched.clear();
     pressed.clear();
     padHeld.clear();
     lookBack = false;
     padLookBack = false;
   });
-  const down = (...codes: string[]): boolean => codes.some((code) => held.has(code));
+  const down = (...codes: string[]): boolean => codes.some((code) => typed.has(code) || touched.has(code));
 
   function pad(): Gamepad | null {
     let pads: readonly (Gamepad | null)[] = [];
@@ -122,7 +128,7 @@ export function createControls(target: Window): Controls {
       };
     },
     look() {
-      const turned = { pixelsX: lookX, pixelsY: lookY, back: lookBack || padLookBack, backKey: held.has(INPUT.lookBackKey) };
+      const turned = { pixelsX: lookX, pixelsY: lookY, back: lookBack || padLookBack, backKey: down(INPUT.lookBackKey) };
       lookX = 0;
       lookY = 0;
       return turned;
@@ -134,11 +140,11 @@ export function createControls(target: Window): Controls {
       pressed.clear();
     },
     hold(code) {
-      if (!held.has(code)) pressed.add(code);
-      held.add(code);
+      if (!down(code)) pressed.add(code);
+      touched.add(code);
     },
     release(code) {
-      held.delete(code);
+      touched.delete(code);
     },
     tap(code) {
       pressed.add(code);
