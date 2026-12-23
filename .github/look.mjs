@@ -57,7 +57,8 @@ function layoutProblems({ above, below }) {
     if (part.checkVisibility(seen) && style.position !== "static" && style.backgroundColor !== "rgba(0, 0, 0, 0)" && part.getBoundingClientRect().width < window.innerWidth) pieces.push({ part, label: part.className, box: part.getBoundingClientRect() });
   }
   for (const cover of document.querySelectorAll("[data-cover]")) pieces.push({ part: cover, label: cover.dataset.cover, box: cover.getBoundingClientRect() });
-  const writtenOn = (button, words) => button.whole && button.part.parentElement.contains(words.part) && getComputedStyle(words.part).pointerEvents === "none";
+  const within = (inner, outer) => inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom;
+  const writtenOn = (button, words) => button.whole && button.part.parentElement.contains(words.part) && getComputedStyle(words.part).pointerEvents === "none" && within(words.box, button.box);
   pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => {
     if (a.part.contains(b.part) || b.part.contains(a.part) || (a.part.dataset.cover && b.part.dataset.cover) || writtenOn(a, b) || writtenOn(b, a)) return;
     const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);

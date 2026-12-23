@@ -9,10 +9,12 @@ export interface Wave {
   readonly until: number;
 }
 
+const LAP_END = 2595;
+
 export const WAVES = {
   tunnel: { trigger: STATION.tunnelFrom + 44, from: STATION.tunnelFrom + 52, rate: 2.5, flipMetres: 74, until: 1000 },
-  swap: { trigger: STATION.plateFrom - 6, from: STATION.plateFrom - 4, rate: 2.7, flipMetres: 66, until: STATION.shoreFrom + 40 },
-  dissolve: { trigger: STATION.roofTo - 108, from: STATION.roofTo - 122, rate: 2.2, flipMetres: 60, until: STATION.shoreFrom + 40 },
+  swap: { trigger: STATION.plateFrom - 6, from: STATION.plateFrom - 4, rate: 2.7, flipMetres: 66, until: LAP_END },
+  dissolve: { trigger: STATION.roofTo - 108, from: STATION.roofTo - 122, rate: 2.2, flipMetres: 60, until: LAP_END },
 } as const satisfies Record<string, Wave>;
 
 export const PLATE_WAVE: Wave = { trigger: STATION.tunnelTo + 12, from: STATION.plateFrom + 16, rate: 2.7, flipMetres: 40, until: STATION.shoreFrom + 40 };

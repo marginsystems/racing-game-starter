@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCar } from '../car.ts';
+import { createCar, IDLE_INPUT, moveAlongTrack } from '../car.ts';
+import { MIRAGE_COAST, STATION } from '../mirage/course.ts';
 import { buildTrack, MIDNIGHT_LOOP, sampleAt } from '../track.ts';
 import { createCircuitDrive, raceDrive } from './race.ts';
 import { STOCK_CAR } from './garage.ts';
@@ -147,5 +148,30 @@ test('a wet lap with steering, throttle and braking keeps the car on the pavemen
     assert.ok(car.distance>=finish && drifting>120);
   } finally {
     physics.dispose();
+  }
+});
+
+test('a car that meets the rail in flight keeps the pull back to the middle of the road', async () => {
+  const track = buildTrack(MIRAGE_COAST), car = createCar(track), drive = await createCircuitDrive(track);
+  try {
+    moveAlongTrack(car, track, STATION.rampTo - 4);
+    const start = sampleAt(track, car.trackIndex);
+    car.x += start.nx * 2.2;
+    car.z += start.nz * 2.2;
+    car.vx = start.tx * 50 + start.nx * 3;
+    car.vz = start.tz * 50 + start.nz * 3;
+    car.speed = car.forwardSpeed = 50;
+    drive.reset(car);
+    let outward = 0, met = false;
+    for (let i = 0; i < 60 && !met; i++) {
+      drive.step(car, { ...IDLE_INPUT, throttle: 1 }, track, 1 / 120, 0);
+      const at = sampleAt(track, car.trackIndex);
+      met = !drive.ride.grounded && drive.ride.guided > 0;
+      if (!met) outward = car.vx * at.nx + car.vz * at.nz;
+    }
+    assert.ok(met);
+    assert.ok(outward > 1 && drive.ride.guided < outward - 0.05, `${outward} to ${drive.ride.guided}`);
+  } finally {
+    drive.dispose();
   }
 });
