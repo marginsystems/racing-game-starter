@@ -50,9 +50,6 @@ body:not([data-scene='shown']) #game { opacity: 0; }
   transition: opacity var(--fade);
 }
 
-.shade { background: linear-gradient(90deg, rgba(7, 9, 11, 0.74), rgba(7, 9, 11, 0.46) 26%, transparent 58%), linear-gradient(0deg, rgba(7, 9, 11, 0.5), transparent 46%); }
-.hud:not([data-loading='on']):is([data-mode='boot'], [data-mode='lobby'], [data-mode='paused']) .shade { opacity: 1; }
-
 .corner-shade {
   background:
     radial-gradient(ellipse 30vmax 17vmax at 0 0, rgba(6, 8, 10, 0.5), transparent),
