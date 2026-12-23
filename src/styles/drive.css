@@ -49,9 +49,9 @@
 
 .speedo > :is(.speed, .unit, .gear, .nitro-icon) { position: absolute; left: 50%; translate: -50% 0; }
 .speed { top: calc(33 * var(--part)); font: 800 calc(46 * var(--part))/0.76 var(--face); }
-.unit { top: calc(70 * var(--part)); }
+.unit { top: calc(69 * var(--part)); line-height: 1; }
 .unit > span, .gear > span { justify-self: center; }
-.gear { top: calc(14 * var(--part)); font: var(--large); transition: color var(--quick); }
+.gear { top: calc(14 * var(--part)); font: 800 min(var(--large-size), calc(18 * var(--part)))/1 var(--face); transition: color var(--quick); }
 .redline .gear { color: var(--red); }
 .nitro-icon { bottom: calc(9 * var(--part)); color: var(--accent); transition: opacity var(--fade), transform var(--move); }
 .speedo:is([data-nitro='refill'], [data-nitro='cooling']) .nitro-icon { opacity: 0.4; }
