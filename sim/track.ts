@@ -1,4 +1,5 @@
 import { mod } from './math.ts';
+import type { Relief } from './relief.ts';
 
 export interface TrackSample {
   readonly x: number;
@@ -18,6 +19,7 @@ export interface Track {
   readonly halfWidth: number;
   readonly kerbWidth: number;
   readonly wallOffset: number;
+  readonly relief?: Relief;
 }
 
 export interface TrackLocation {
@@ -32,65 +34,70 @@ export interface TrackLayout {
   readonly kerbWidth: number;
   readonly wallOffset: number;
   readonly spacing: number;
+  readonly relief?: Relief;
 }
 
-export const SWITCHBACK = {
-  entry: 77, leftTransfer: 282, leftTap: 308, rightTransfer: 396, rightTap: 422, exit: 463,
-} as const;
+export interface CircuitSection {
+  readonly metres: number;
+  readonly degrees: number;
+}
 
-function switchbackPoints(): [number, number][] {
-  const half: [number, number][] = [];
+const MIDNIGHT = { stepMetres: 5, blendSteps: 3, centre: [-12, 66] } as const;
+
+export const DRIFT_BEND = { radius: 125, gapMetres: 60, exitMetres: 30 } as const;
+
+export const straight = (metres: number): CircuitSection => ({ metres, degrees: 0 });
+export const bend = (radius: number, degrees: number): CircuitSection => ({ metres: radius * Math.abs(degrees) * Math.PI / 180, degrees });
+
+const MIDNIGHT_SECTIONS: readonly CircuitSection[] = [
+  straight(500.72), bend(210, 75),
+  straight(176.82), bend(50, 90),
+  straight(164.33), bend(320, -40),
+  straight(74.59), bend(320, 40),
+  straight(134.33), bend(50, 90),
+  straight(163.18), bend(260, -55),
+  straight(69.01), bend(50, 90),
+  straight(199.96), bend(200, 70),
+  straight(80),
+];
+
+export function circuitPoints(sections: readonly CircuitSection[], centre: readonly [number, number] = MIDNIGHT.centre): [number, number][] {
+  const walked: [number, number][] = [];
   let x = 0, z = 0, heading = 0;
-  const sections = [
-    { metres: 76, degrees: 0 },
-    { metres: 60 * Math.PI * 225 / 180, degrees: 225 },
-    { metres: 58 * Math.PI * 117 / 180, degrees: -117 },
-    { metres: 60 * Math.PI * 72 / 180, degrees: 72 },
-    { metres: 30, degrees: 0 },
-  ];
   for (const { metres, degrees } of sections) {
-    const steps = Math.round(metres / 5);
+    const steps = Math.max(1, Math.round(metres / MIDNIGHT.stepMetres));
     const turn = degrees * Math.PI / (180 * steps);
     for (let i = 0; i < steps; i++) {
-      half.push([x, z]);
+      walked.push([x, z]);
       x += Math.cos(heading + turn / 2) * metres / steps;
       z += Math.sin(heading + turn / 2) * metres / steps;
       heading += turn;
     }
   }
-  const loop = half.concat(half.map(([a, b]): [number, number] => [x - a, z - b]));
-  return loop.map((_, i) => {
+  const closed = walked.map(([a, b], i): [number, number] => [a - x * i / walked.length, b - z * i / walked.length]);
+  const eased = closed.map((_, i): [number, number] => {
     let sx = 0, sz = 0;
-    for (let j = -3; j <= 3; j++) {
-      const [a, b] = pointAt(loop, i + j);
+    for (let j = -MIDNIGHT.blendSteps; j <= MIDNIGHT.blendSteps; j++) {
+      const [a, b] = pointAt(closed, i + j);
       sx += a;
       sz += b;
     }
-    return [sx / 7 - x / 2 - 12, sz / 7 - z / 2 + 66];
+    const count = MIDNIGHT.blendSteps * 2 + 1;
+    return [sx / count, sz / count];
   });
+  const middle = (axis: 0 | 1): number => {
+    const values = eased.map((point) => point[axis]);
+    return (Math.min(...values) + Math.max(...values)) / 2;
+  };
+  const dx = centre[0] - middle(0), dz = centre[1] - middle(1);
+  return eased.map(([a, b]) => [a + dx, b + dz]);
 }
 
-export const DUSK_CIRCUIT: TrackLayout = {
-  points: switchbackPoints(),
+export const MIDNIGHT_LOOP: TrackLayout = {
+  points: circuitPoints(MIDNIGHT_SECTIONS),
   halfWidth: 12,
   kerbWidth: 1.2,
   wallOffset: 17,
-  spacing: 1,
-};
-
-export const COAST_HIGHWAY: TrackLayout = {
-  points: [
-    [-1000, 0], [-800, -14], [-600, -26], [-400, -14], [-200, 8], [0, 22], [200, 12],
-    [400, -8], [600, -20], [800, -10], [1000, 0], [1100, 0], [1200, 0], [1264.7, 8.5],
-    [1325, 33.5], [1376.8, 73.2], [1416.5, 125], [1441.5, 185.3], [1450, 250], [1441.5, 314.7], [1416.5, 375],
-    [1376.8, 426.8], [1325, 466.5], [1264.7, 491.5], [1200, 500], [1100, 500], [900, 500], [600, 500],
-    [300, 500], [0, 500], [-300, 500], [-600, 500], [-900, 500], [-1100, 500], [-1200, 500],
-    [-1264.7, 491.5], [-1325, 466.5], [-1376.8, 426.8], [-1416.5, 375], [-1441.5, 314.7], [-1450, 250], [-1441.5, 185.3],
-    [-1416.5, 125], [-1376.8, 73.2], [-1325, 33.5], [-1264.7, 8.5], [-1200, 0], [-1100, 0],
-  ],
-  halfWidth: 9.2,
-  kerbWidth: 1.2,
-  wallOffset: 11.2,
   spacing: 1,
 };
 
@@ -154,7 +161,7 @@ export function buildTrack(layout: TrackLayout): Track {
     const curvature = (before.z * after.x - before.x * after.z) / (2 * spacing);
     samples.push({ x: at(px, i), z: at(pz, i), tx: t.x, tz: t.z, nx: t.z, nz: -t.x, s: i * spacing, curvature });
   }
-  return { samples, length, spacing, halfWidth: layout.halfWidth, kerbWidth: layout.kerbWidth, wallOffset: layout.wallOffset };
+  return { samples, length, spacing, halfWidth: layout.halfWidth, kerbWidth: layout.kerbWidth, wallOffset: layout.wallOffset, ...(layout.relief ? { relief: layout.relief } : {}) };
 }
 
 export function sampleAt(track: Track, index: number): TrackSample {
@@ -211,4 +218,16 @@ export function minimumRadius(track: Track): number {
   let tightest = 0;
   for (const sample of track.samples) tightest = Math.max(tightest, Math.abs(sample.curvature));
   return tightest > 0 ? 1 / tightest : Number.POSITIVE_INFINITY;
+}
+
+export function driftEntries(track: Track): number[] {
+  const tight = (index: number): boolean => Math.abs(sampleAt(track, index).curvature) > 1 / DRIFT_BEND.radius;
+  const lead = Math.round(DRIFT_BEND.gapMetres / track.spacing);
+  const entries: number[] = [];
+  for (let i = 0; i < track.samples.length; i++) {
+    if (!tight(i)) continue;
+    if (Array.from({ length: lead }, (_, k) => i - 1 - k).some(tight)) continue;
+    entries.push(sampleAt(track, i).s);
+  }
+  return entries;
 }

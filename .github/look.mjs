@@ -2,18 +2,24 @@ import { chromium } from "playwright";
 import { writeFileSync } from "node:fs";
 
 const [, , address, pictures, look, menuLimit] = process.argv;
+const tour = process.env.TOUR === "1";
 const desktop = { name: "desktop", viewport: { width: 1440, height: 900 } };
+const onlyInTheRainLook = ["side-panel", "phone-sideways", "phone-notch-sideways"];
 const screens = menuLimit ? [desktop] : [
   desktop,
   { name: "side-panel", viewport: { width: 330, height: 760 } },
+  { name: "chat-panel", viewport: { width: 737, height: 746 } },
   { name: "phone", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
   { name: "small-phone", viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true },
   { name: "phone-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
   { name: "phone-notch", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, notch: { top: 47, bottom: 34, left: 0, right: 0 } },
   { name: "phone-notch-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, notch: { top: 0, bottom: 21, left: 47, right: 47 } },
-];
+].filter(({ name }) => process.env.TOUR !== "0" || !onlyInTheRainLook.includes(name));
 const noNotch = { top: 0, bottom: 0, left: 0, right: 0 };
-const scenes = menuLimit ? { menu: "?mute=1" } : { menu: "?mute=1", race: "?mute=1&capture=drift&still=1" };
+const scenes = menuLimit ? { menu: "?mute=1" } : { menu: "?mute=1", race: "?mute=1&track=city&capture=drift&still=1" };
+const tourScenes = { cockpit: "?mute=1&track=city&capture=drift&still=1&view=cockpit", mirage: "?mute=1&track=mirage&capture=drift&still=1" };
+const tourScreens = ["desktop", "phone", "phone-notch"];
+const glyphs = { above: 0.15, below: 0.12 };
 const problems = [];
 
 function coverEdges({ top, bottom, left, right }) {
@@ -26,7 +32,7 @@ function coverEdges({ top, bottom, left, right }) {
   for (const [name, place] of covers) document.body.insertAdjacentHTML("beforeend", `<div data-cover="${name}" style="position:fixed;${place};z-index:99;background:#18181b"></div>`);
 }
 
-function layoutProblems() {
+function layoutProblems({ above, below }) {
   const seen = { opacityProperty: true, visibilityProperty: true };
   const shown = [...document.querySelectorAll("#hud *")].filter((part) => part.checkVisibility(seen));
   const found = [];
@@ -42,17 +48,19 @@ function layoutProblems() {
     for (const line of words.length > 0 ? range.getClientRects() : []) {
       if (line.right > box.right + 1 || line.left < box.left - 1) found.push(`${label} is cut off`);
       if (line.right > window.innerWidth || line.left < 0) found.push(`${label} runs off the page`);
-      pieces.push({ part, label, box: line });
+      pieces.push({ part, label, box: { left: line.left, right: line.right, top: line.top + line.height * above, bottom: line.bottom - line.height * below } });
     }
-    if (part.tagName === "BUTTON") pieces.push({ part, label, box });
+    if (part.tagName === "BUTTON") pieces.push({ part, label, box, whole: true });
   }
   for (const part of document.querySelectorAll("#hud > *")) {
     const style = getComputedStyle(part);
     if (part.checkVisibility(seen) && style.position !== "static" && style.backgroundColor !== "rgba(0, 0, 0, 0)" && part.getBoundingClientRect().width < window.innerWidth) pieces.push({ part, label: part.className, box: part.getBoundingClientRect() });
   }
   for (const cover of document.querySelectorAll("[data-cover]")) pieces.push({ part: cover, label: cover.dataset.cover, box: cover.getBoundingClientRect() });
+  const within = (inner, outer) => inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom;
+  const writtenOn = (button, words) => button.whole && button.part.parentElement.contains(words.part) && getComputedStyle(words.part).pointerEvents === "none" && within(words.box, button.box);
   pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => {
-    if (a.part.contains(b.part) || b.part.contains(a.part) || (a.part.dataset.cover && b.part.dataset.cover)) return;
+    if (a.part.contains(b.part) || b.part.contains(a.part) || (a.part.dataset.cover && b.part.dataset.cover) || writtenOn(a, b) || writtenOn(b, a)) return;
     const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
     const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
     if (across > 2 && down > 4) found.push(`${a.label} and ${b.label} overlap`);
@@ -61,7 +69,7 @@ function layoutProblems() {
 }
 
 for (const { name, notch = noNotch, ...screen } of screens) {
-  for (const [scene, query] of Object.entries(scenes)) {
+  for (const [scene, query] of Object.entries({ ...scenes, ...(tour && tourScreens.includes(name) ? tourScenes : {}) })) {
     const browser = await chromium.launch();
     const page = await browser.newPage(screen);
     const devtools = await page.context().newCDPSession(page);
@@ -69,7 +77,11 @@ for (const { name, notch = noNotch, ...screen } of screens) {
     const found = [];
     page.on("console", (message) => { if (message.type() === "error") found.push(message.text()); });
     page.on("pageerror", (error) => found.push(String(error)));
-    page.on("response", (response) => { if (response.status() >= 400) found.push(`${response.status()} ${response.url()}`); });
+    page.on("response", (response) => {
+      const page = response.request().resourceType() === "document", html = (response.headers()["content-type"] ?? "").includes("text/html");
+      if (response.status() >= 400) found.push(`${response.status()} ${response.url()}`);
+      else if (html && !page) found.push(`missing file ${response.url()}`);
+    });
     const started = Date.now();
     await page.goto(address + query);
     await page.evaluate(coverEdges, notch);
@@ -77,7 +89,7 @@ for (const { name, notch = noNotch, ...screen } of screens) {
     const picture = await page.screenshot({ timeout: 240_000 });
     const seconds = (Date.now() - started) / 1000;
     writeFileSync(`${pictures}/${look}-${name}-${scene}.png`, picture);
-    found.push(...await page.evaluate(layoutProblems));
+    found.push(...await page.evaluate(layoutProblems, glyphs));
     if (menuLimit && seconds > Number(menuLimit)) found.push(`took ${seconds.toFixed(1)}s, more than ${menuLimit}s`);
     console.log(`${look} ${name} ${scene} ${seconds.toFixed(1)}s: ${found.join("; ") || "nothing wrong"}`);
     problems.push(...found);

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildTrack, COAST_HIGHWAY, DUSK_CIRCUIT, frameAlong, locate, minimumRadius, pointOnTrack, sampleAt, type TrackLayout } from './track.ts';
+import { MIRAGE_COAST } from './mirage/course.ts';
+import { buildTrack, MIDNIGHT_LOOP, frameAlong, locate, minimumRadius, pointOnTrack, sampleAt, type TrackLayout } from './track.ts';
 
-const LAYOUTS: readonly (readonly [string, TrackLayout])[] = [['night circuit', DUSK_CIRCUIT], ['coast highway', COAST_HIGHWAY]];
+const LAYOUTS: readonly (readonly [string, TrackLayout])[] = [['Midnight Loop', MIDNIGHT_LOOP], ['Mirage Coast', MIRAGE_COAST]];
 
 for (const [name, layout] of LAYOUTS) {
 const track = buildTrack(layout);
@@ -46,16 +47,8 @@ test(`${name}: locate finds the lateral offset and progress of a point beside th
 });
 }
 
-test('the coast highway is mostly straight road with two wide sweeping ends', () => {
-  const track = buildTrack(COAST_HIGHWAY);
-  const nearlyStraight = track.samples.filter((sample) => Math.abs(sample.curvature) < 1 / 600).length / track.samples.length;
-  assert.ok(nearlyStraight > 0.6, `${(nearlyStraight * 100).toFixed(0)}% straight`);
-  assert.ok(minimumRadius(track) > 200, `tightest radius ${minimumRadius(track)}`);
-  assert.ok(track.length > 5500);
-});
-
 test('frameAlong moves smoothly between samples instead of jumping from one to the next', () => {
-  const track = buildTrack(COAST_HIGHWAY);
+  const track = buildTrack(MIDNIGHT_LOOP);
   const frame = { x: 0, z: 0, tx: 0, tz: 0, nx: 0, nz: 0 };
   const a = sampleAt(track, 300), b = sampleAt(track, 301);
   frameAlong(track, 300.25 * track.spacing, frame);

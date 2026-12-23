@@ -1,14 +1,31 @@
-export const profile = {
+import type { CarHandling, CarTune, VehicleGrip } from './drive.ts';
+
+export interface CarPower {
+  readonly speed: number;
+  readonly nitro: number;
+}
+
+export interface CarSetup {
+  readonly tune: CarTune;
+  readonly handling: CarHandling;
+  readonly road: VehicleGrip;
+  readonly grass: VehicleGrip;
+}
+
+export const STOCK_POWER: CarPower = { speed: 1, nitro: 1 };
+
+export const STOCK_CAR: CarSetup = {
   tune: {
-    id: "street",
-    name: "Street",
     accelScale: 1.24,
     gripScale: 1.24,
     slideGripScale: 0.76,
     lateralLimitScale: 1.16,
     driftYawScale: 1.12,
     brakeScale: 1.08,
-    boostScale: 1.18
+    boostScale: 1.18,
+    boostDrainScale: 1,
+    boostRechargeScale: 1,
+    speedScale: 1,
   },
   handling: {
     handbrakeDecel: 18,
@@ -36,7 +53,7 @@ export const profile = {
     loadShiftYawGain: 0.72,
     kickThrottle: 0.92,
     kickSteer: 0.92,
-    kickSeconds: 1.45
+    kickSeconds: 1.45,
   },
   road: {
     slideCorneringScale: 2.4,
@@ -46,7 +63,7 @@ export const profile = {
     wheelbase: 2.65,
     steerAngle: 0.63,
     topSpeed: 62,
-    boostTopSpeed: 78
+    boostTopSpeed: 78,
   },
   grass: {
     slideCorneringScale: 2.4,
@@ -56,6 +73,30 @@ export const profile = {
     wheelbase: 2.65,
     steerAngle: 0.63,
     topSpeed: 62,
-    boostTopSpeed: 78
-  }
-} as const;
+    boostTopSpeed: 78,
+  },
+};
+
+const faster = (grip: VehicleGrip, speed: number): VehicleGrip => ({
+  ...grip,
+  tyreAcceleration: grip.tyreAcceleration * speed,
+  topSpeed: grip.topSpeed * speed,
+  boostTopSpeed: grip.boostTopSpeed * speed,
+});
+
+export function carSetup({ speed, nitro }: CarPower): CarSetup {
+  const { tune, handling, road, grass } = STOCK_CAR;
+  return {
+    handling,
+    road: faster(road, speed),
+    grass: faster(grass, speed),
+    tune: {
+      ...tune,
+      accelScale: tune.accelScale * speed,
+      speedScale: speed,
+      boostScale: tune.boostScale * nitro,
+      boostDrainScale: tune.boostDrainScale / nitro,
+      boostRechargeScale: tune.boostRechargeScale * nitro,
+    },
+  };
+}

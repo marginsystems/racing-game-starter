@@ -1,9 +1,29 @@
 import type * as THREE from 'three';
-import type { Terrain } from '../../sim/body.ts';
 import type { Fixtures } from '../../sim/coastline/fixtures.ts';
-import type { Track } from '../../sim/track.ts';
+import { MIRAGE_COAST } from '../../sim/mirage/course.ts';
+import { MIDNIGHT_LOOP, type Track, type TrackLayout } from '../../sim/track.ts';
+import type { ChaseView } from '../camera/chase-camera.ts';
+import { storageKey } from '../game.ts';
 import type { Sky } from '../render/sky.ts';
 import type { RoadSurface } from './road-material.ts';
+
+export type VenueId = 'city' | 'mirage';
+
+export interface VenueInfo {
+  readonly id: VenueId;
+  readonly name: string;
+  readonly layout: TrackLayout;
+  readonly view: ChaseView;
+}
+
+export const VENUES: readonly VenueInfo[] = [
+  { id: 'city', name: 'Midnight Loop', layout: MIDNIGHT_LOOP, view: 'far' },
+  { id: 'mirage', name: 'Mirage Coast', layout: MIRAGE_COAST, view: 'chase' },
+];
+
+export const DEFAULT_VENUE: VenueId = 'city';
+export const VENUE_STORAGE_KEY = storageKey('track');
+export const VENUE_QUERY = 'track';
 
 export interface VenueView {
   readonly x: number;
@@ -25,7 +45,19 @@ export interface Venue {
   readonly rainColour: readonly [number, number, number];
   readonly rainAmount: number;
   readonly rainDensity: number;
-  readonly terrain: Terrain;
   update(view: VenueView): number;
-  dispose?(): void;
+}
+
+export const venueById = (id: string | null): VenueInfo | null => VENUES.find((venue) => venue.id === id) ?? null;
+
+export function chooseVenue(search: string, stored: string | null): VenueInfo {
+  const found = venueById(new URLSearchParams(search).get(VENUE_QUERY)) ?? venueById(stored) ?? venueById(DEFAULT_VENUE);
+  if (!found) throw new Error('no venues are defined');
+  return found;
+}
+
+export function venueAddress(path: string, id: VenueId, search = ''): string {
+  const params = new URLSearchParams(search);
+  params.set(VENUE_QUERY, id);
+  return `${path}?${params.toString()}`;
 }

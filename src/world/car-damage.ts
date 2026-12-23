@@ -22,20 +22,6 @@ export const DAMAGE = {
   bulletSag: 0.16,
 } as const;
 
-export function worldToCarLocal(
-  carX: number,
-  carZ: number,
-  carYaw: number,
-  worldX: number,
-  worldZ: number,
-): { readonly x: number; readonly z: number } {
-  const dx = worldX - carX;
-  const dz = worldZ - carZ;
-  const sin = Math.sin(carYaw);
-  const cos = Math.cos(carYaw);
-  return { x: dx * cos - dz * sin, z: dx * sin + dz * cos };
-}
-
 interface Panel {
   readonly attribute: THREE.BufferAttribute;
   readonly geometry: THREE.BufferGeometry;

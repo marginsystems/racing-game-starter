@@ -1,5 +1,8 @@
-import { IDLE_INPUT, type CarInput } from '../sim/car.ts';
-import { SWITCHBACK } from '../sim/track.ts';
+import { IDLE_INPUT, type CarInput, type CarState } from '../sim/car.ts';
+import { createKeyboardDriver } from '../sim/circuit-driver.ts';
+import type { Track } from '../sim/track.ts';
+import { CHASE_VIEWS, type ChaseView } from './camera/chase-camera.ts';
+import { seededRandom } from './world/random.ts';
 
 export type CaptureMode = 'drift' | 'drive' | 'wreck' | 'cruise' | null;
 
@@ -12,7 +15,10 @@ export const CAPTURE = {
   kickEverySeconds: 0.35,
   cruiseLateralGain: 0.06,
   cruiseHeadingGain: 1.6,
+  maxStartKmh: 280,
 } as const;
+
+export const DRIFT_LAP = { seed: 5, reactionSeconds: 0.2, pace: 0.78, drifts: true, tapSeconds: 0.25, tapPastMetres: 0, stopSpeed: 0.5 } as const;
 
 export function cruiseInput(lateral: number, headingError: number): CarInput {
   const steer = Math.max(-1, Math.min(1, -lateral * CAPTURE.cruiseLateralGain - headingError * CAPTURE.cruiseHeadingGain));
@@ -35,6 +41,21 @@ export function captureStartMetres(search: string): number {
   return Number.isFinite(metres) && metres > 0 ? metres : 0;
 }
 
+export function captureEndMetres(search: string): number | null {
+  const metres = Number(new URLSearchParams(search).get('for'));
+  return Number.isFinite(metres) && metres > 0 ? metres : null;
+}
+
+export function captureStartKmh(search: string): number {
+  const speed = Number(new URLSearchParams(search).get('kmh'));
+  return Number.isFinite(speed) && speed > 0 ? Math.min(speed, CAPTURE.maxStartKmh) : 0;
+}
+
+export function captureView(search: string): ChaseView | null {
+  const asked = new URLSearchParams(search).get('view');
+  return CHASE_VIEWS.find((view) => view === asked) ?? null;
+}
+
 export function captureInput(seconds: number): CarInput {
   if (seconds < CAPTURE.launchSeconds) return { ...IDLE_INPUT, throttle: 1 };
   const cycle = CAPTURE.flickSeconds + CAPTURE.slideSeconds + CAPTURE.restSeconds;
@@ -46,14 +67,11 @@ export function captureInput(seconds: number): CarInput {
   return { ...IDLE_INPUT, throttle: 0.8 };
 }
 
-export function driftLapInput(distance: number, speed: number, length: number): CarInput {
-  if (distance >= length - 15) return { ...IDLE_INPUT, brake: speed > 0.5 ? 1 : 0 };
-  if (distance >= length - 37 && distance < length - 20) return { ...IDLE_INPUT, steer: 1 };
-  const half = length / 2;
-  const s = distance % half;
-  const { entry, leftTransfer, leftTap, rightTransfer, rightTap, exit } = SWITCHBACK;
-  const steer = s < entry || s > exit ? 0 : s < leftTransfer || s >= rightTransfer ? -1 : 1;
-  const tap = (start: number, metres: number) => s >= start && s < start + metres;
-  const coasting = s > exit + 7 || (distance >= half && s < entry);
-  return { ...IDLE_INPUT, throttle: coasting && speed >= 39.8 ? 0 : 1, steer, handbrake: tap(entry, 10) || tap(leftTap, 13) || tap(rightTap, 9) };
+export function createDriftLap(track: Track): (car: CarState, dt: number) => CarInput {
+  const drive = createKeyboardDriver(track, { ...DRIFT_LAP, random: seededRandom(DRIFT_LAP.seed) });
+  return (car, dt) => {
+    const input = drive(car, dt);
+    if (car.distance < track.length) return input;
+    return { ...input, throttle: 0, handbrake: false, brake: car.speed > DRIFT_LAP.stopSpeed ? 1 : 0 };
+  };
 }

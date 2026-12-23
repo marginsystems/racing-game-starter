@@ -1,12 +1,10 @@
 import { GAME } from '../game.ts';
 import { PIXEL_STRIPE } from '../render/pixel-stripe.ts';
 import * as THREE from 'three';
-import { TOWN_SUN } from '../../sim/world/town-weather.ts';
 import { locate, sampleAt, type Track } from '../../sim/track.ts';
 import { between, seededRandom, type Random } from './random.ts';
 import { surfaceUrl, tiledTexture } from './surfaces.ts';
 import { bannerTexture } from './textures.ts';
-import { WINDOW_ACTIVITY_GLSL } from './window-activity.ts';
 
 export const SKYLINE = {
   towers: 230,
@@ -16,7 +14,7 @@ export const SKYLINE = {
   trackClearance: 125,
   facadeTileMetres: 2.1,
   streetSpacing: 37,
-  maxStreetBlocks: 58,
+  maxStreetBlocks: 90,
   streetSetback: [17, 27],
   streetWidth: [18, 30],
   streetDepth: [12, 20],
@@ -75,7 +73,6 @@ export interface TowerBox {
   readonly seed: number;
   readonly facadeForm?: number;
   readonly punched?: boolean;
-  readonly occupied?: boolean;
   readonly crown: readonly [number, number, number];
 }
 
@@ -94,14 +91,6 @@ export function towerFacadeStyle(x: number, z: number): number {
   return ((hash ^ (hash >>> 13)) >>> 0) % TOWER_FACADES.length;
 }
 
-interface TowerBake {
-  readonly tile: number;
-  readonly guard: number;
-  readonly filename: string;
-  readonly columns: number;
-  readonly size: number;
-}
-
 const TOWER_VERTEX = `#include <common>
 #include <fog_pars_vertex>
 attribute float aSeed; attribute vec3 aCrown; attribute float aStreet; attribute float aStyle; attribute vec2 aWindowModule; attribute vec4 aOpening; attribute float aPunched;
@@ -109,32 +98,14 @@ varying vec2 vWindow; varying float vSeed; varying float vRoof; varying float vR
 varying vec2 vCladding; varying float vStreet; varying float vFaceLight;
 varying vec4 vOpening; varying float vFacadeStyle;
 varying float vPunched; varying float vSide; varying vec3 vToCamera; varying vec3 vNormalWorld;
-#ifdef MALIBU_TOWERS
-attribute float aOccupied;
-varying vec2 vTowerBake; varying vec2 vTowerCells; varying float vOccupied;
-uniform vec4 uTowerGrid;
-#endif
-#ifdef CIRCUIT_TOWERS
 varying vec3 vFacadeBake;
-#endif
 void main(){
-  #ifdef CIRCUIT_TOWERS
     float sideId = abs(normal.x) > 0.5 ? step(normal.x, 0.0) : 2.0 + step(normal.z, 0.0);
     vFacadeBake = vec3(uv, 4.0 * float(gl_InstanceID) + sideId);
-  #endif
   vec3 size = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
   vec2 face = abs(normal.x) > 0.5 ? size.zy : size.xy;
   vec2 cells = max(vec2(1.0), floor(0.5 + face / aWindowModule));
   vWindow = uv * cells;
-  #ifdef MALIBU_TOWERS
-    float faceIndex = abs(normal.x) > 0.5 ? step(normal.x, 0.0)
-      : abs(normal.y) > 0.5 ? 2.0 + step(normal.y, 0.0) : 4.0 + step(normal.z, 0.0);
-    float tile = float(gl_InstanceID) * 6.0 + faceIndex;
-    vec2 corner = vec2(mod(tile, uTowerGrid.x), floor(tile / uTowerGrid.x)) * uTowerGrid.y;
-    vTowerBake = (corner + uTowerGrid.z + uv * (uTowerGrid.y - 2.0 * uTowerGrid.z)) / uTowerGrid.w;
-    vTowerCells = cells;
-    vOccupied = aOccupied;
-  #endif
   vOpening = aOpening;
   vPunched = aPunched;
   vSide = step(0.5, abs(normal.x));
@@ -173,16 +144,9 @@ varying vec2 vWindow; varying float vSeed; varying float vRoof; varying float vR
 varying vec2 vCladding; varying float vStreet; varying float vFaceLight;
 varying vec4 vOpening; varying float vFacadeStyle;
 varying float vPunched; varying float vSide; varying vec3 vToCamera; varying vec3 vNormalWorld;
-#ifdef MALIBU_TOWERS
-uniform sampler2D uTowerLight; uniform float uTowerLightReady; uniform float uTowerSeconds; uniform float uTowerClouds;
-varying vec2 vTowerBake; varying vec2 vTowerCells; varying float vOccupied;
-${WINDOW_ACTIVITY_GLSL}
-#endif
 ${PIXEL_STRIPE}
 float towerHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-#ifdef CIRCUIT_TOWERS
 varying vec3 vFacadeBake;
-#endif
 void main(){
   vec2 cell = floor(vWindow), f = fract(vWindow);
   vec2 soft = max(fwidth(vWindow) * 1.2, vec2(0.0001));
@@ -190,11 +154,9 @@ void main(){
   float office = max(officeMix * 0.65, step(0.24, vOpening.w));
   float floorSeed = towerHash(vec2(cell.y * 3.1, vSeed * 13.0));
   float floorOn = step(uDarkFloors, floorSeed);
-  #ifdef CIRCUIT_TOWERS
     float occupiedFloor = towerHash(vec2(floor(cell.y / 3.0), vSeed * 29.0));
     float occupiedWing = step(1.0 - ${CIRCUIT_TOWERS.occupiedFloorShare}, occupiedFloor);
     floorOn *= mix(${CIRCUIT_TOWERS.quieterFloorGain}, 1.0, max(occupiedWing, vStreet));
-  #endif
   float share = uLit * mix(1.0, uOfficeBoost, office * step(0.48, floorSeed));
   float wingWidth = mix(2.0, 4.0, step(1.5, vFacadeStyle));
   float wing = floor((cell.x + floor(vSeed * 7.0)) / wingWidth);
@@ -210,13 +172,6 @@ void main(){
   float sideGap = vSide * step(0.5, mod(cell.x + pierOffset, 2.0));
   float dropped = step(1.0 - mix(${PUNCHED_FACADE.dropout}, ${PUNCHED_FACADE.sideDropout}, vSide), towerHash(cell * 1.7 + vSeed * 53.0));
   float blank = vPunched * max(max(mix(pier, 0.0, vSide), sideGap), dropped);
-  #ifdef MALIBU_TOWERS
-    vec2 activeRoom = floor(vTowerCells * vec2(0.28 + 0.38 * vSeed, 0.39 + 0.28 * vSeed));
-    vec2 activeDistance = abs(cell - activeRoom);
-    float roomActive = vOccupied * (1.0 - step(0.5, max(activeDistance.x, activeDistance.y)));
-    blank *= 1.0 - roomActive;
-    utility *= 1.0 - roomActive;
-  #endif
   float lit = step(1.0 - share, occupancy) * floorOn * (1.0 - utility) * (1.0 - blank);
   float jamb = vOpening.x;
   float sill = vOpening.y;
@@ -263,7 +218,6 @@ void main(){
   wall *= mix(1.0, ${SKYLINE_REVEAL.sillLight.toFixed(2)}, sillLip * facade);
   vec3 glass = uGlass * skin * (0.45 + vRise + 0.17 * floorSeed) * (1.0 - lit * 0.65) * mullion;
   glass *= mix(1.0, 0.55, blind) * lintel;
-  #ifdef CIRCUIT_TOWERS
     vec3 eye = normalize(vToCamera);
     vec3 reflectedNight = reflect(-eye, vNormalWorld);
     float skyShare = smoothstep(${CIRCUIT_TOWERS.reflectionHeight.join(', ')}, reflectedNight.y);
@@ -280,17 +234,12 @@ void main(){
     float figure = min(length(person)-0.062, length(vec2(person.x, max(0.0,person.y+0.17)*0.75))-0.094);
     panes *= 1.0 - 0.88 * step(0.59,roomSeed) * vStreet * (1.0-smoothstep(-soft.x,soft.x+0.001,figure));
     panes *= mix(1.0, ${CIRCUIT_TOWERS.streetWindowGain}, vStreet);
-  #endif
   vec3 colour = mix(wall, glass, glaze * facade) + mix(blurred, panes, detail) * uGain * (1.0 - vRoof);
   float crown = (1.0 - smoothstep(uCrownMetres - 0.2, uCrownMetres + 0.2, vBelowTop)) * (1.0 - vRoof);
   colour += vCrown * uCrownGain * crown;
   if(uDaylight > 0.0) {
     vec3 stoneTint = mix(vec3(0.21, 0.23, 0.24), vec3(0.34, 0.31, 0.27), towerHash(vec2(vSeed * 19.0, 5.0)));
-    float daylightFace = vFaceLight;
-    #ifdef MALIBU_TOWERS
-      daylightFace = 1.0;
-    #endif
-    vec3 dayWall = (stoneTint + cladding * 0.3) * skin * daylightFace * mix(0.84, 1.06, vRise);
+    vec3 dayWall = (stoneTint + cladding * 0.3) * skin * vFaceLight * mix(0.84, 1.06, vRise);
     dayWall *= mix(1.0, wallTone, facade);
     dayWall *= mix(1.0, ${SKYLINE_REVEAL.frameShade.toFixed(2)}, (frameBand - sillLip) * facade);
     dayWall *= mix(1.0, ${SKYLINE_REVEAL.sillLight.toFixed(2)}, sillLip * facade);
@@ -307,16 +256,8 @@ void main(){
     reflectedSky = mix(reflectedSky, surroundings, mix(0.52, 0.90, graze));
     reflectedSky *= skin * (0.79 + 0.21 * mullion) * (0.88 + 0.25 * roomSeed);
     vec3 blindTint = mix(vec3(0.28, 0.29, 0.27), vec3(0.37, 0.34, 0.28), floorSeed);
-    reflectedSky = mix(reflectedSky, blindTint * blade * daylightFace, blind * 0.74) * lintel;
+    reflectedSky = mix(reflectedSky, blindTint * blade * vFaceLight, blind * 0.74) * lintel;
     vec3 dayFacade = mix(mix(dayWall, revealTint, pane * facade), reflectedSky, glaze * facade);
-    #ifdef MALIBU_TOWERS
-      float direct = max(dot(vNormalWorld, vec3(${TOWN_SUN.map((component) => component.toFixed(6)).join(', ')})), 0.0);
-      float fallback = 0.23 + direct * 0.8;
-      float light = mix(fallback, texture2D(uTowerLight, vTowerBake).r, uTowerLightReady);
-      float contrast = mix(light, 0.55, 0.58 * uTowerClouds * uTowerClouds);
-      dayFacade *= clamp(0.29 + 1.04 * contrast, 0.42, 1.33);
-      if (roomActive > 0.5) dayFacade += windowActivity(uTowerSeconds, fract(vSeed)) * glaze * facade * mix(0.35, 0.82, blind);
-    #endif
     colour = mix(colour, dayFacade, uDaylight);
   }
   gl_FragColor = vec4(colour, 1.0);
@@ -405,41 +346,31 @@ export function planSkyline(track: Track): SkylinePlan {
   return plan;
 }
 
-export function buildSkyline(plan: SkylinePlan, bake?: TowerBake, atlas?: THREE.DataTexture): THREE.Group {
+export function buildSkyline(plan: SkylinePlan, atlas: THREE.DataTexture, daylight: number): THREE.Group {
   const group = new THREE.Group();
-  const lightReady = { value: 0 };
-  const light = bake ? new THREE.TextureLoader().load(bake.filename, () => { lightReady.value = 1; }) : null;
-  if (light) light.anisotropy = 4;
+  const clock = { value: 0 };
   const material = new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-      ...(atlas ? { uNightTime: { value: 0 }, uFacadeLight: { value: atlas } } : {}),
+      uNightTime: clock, uFacadeLight: { value: atlas },
       uWall: { value: new THREE.Vector3(...SKYLINE.wall) }, uLit: { value: SKYLINE.litShare }, uDarkFloors: { value: SKYLINE.darkFloorShare },
       uGain: { value: SKYLINE.windowGain }, uCrownGain: { value: SKYLINE.crownGain }, uCrownMetres: { value: SKYLINE.crownMetres },
       uGlass: { value: new THREE.Vector3(...SKYLINE.glass) }, uStreetGlow: { value: new THREE.Vector3(...SKYLINE.streetGlow) }, uStreetGlowMetres: { value: SKYLINE.streetGlowMetres },
       uWallSpread: { value: SKYLINE.wallSpread }, uOfficeBoost: { value: SKYLINE.officeFloorBoost }, uOfficeShare: { value: SKYLINE.officeShare },
       uCladding: { value: tiledTexture(surfaceUrl('facade', 'diff'), true, 1, 1) },
-      uDaylight: { value: bake ? 1 : 0 },
-      ...(bake ? {
-        uTowerGrid: { value: new THREE.Vector4(bake.columns, bake.tile, bake.guard, bake.size) },
-        uTowerLight: { value: light }, uTowerLightReady: lightReady,
-        uTowerSeconds: { value: 0 }, uTowerClouds: { value: 0 },
-      } : {}),
+      uDaylight: { value: daylight },
     },
-    defines: { ...(atlas ? { CIRCUIT_TOWERS: 1 } : {}), ...(bake ? { MALIBU_TOWERS: 1 } : {}) },
     vertexShader: TOWER_VERTEX,
     fragmentShader: TOWER_FRAGMENT,
     fog: true,
   });
   const geometry = new THREE.BoxGeometry(1, 1, 1);
-  const clock = material.uniforms['uNightTime'];
   const buildings = [...plan.boxes, ...plan.streetBlocks];
   const seeds = new Float32Array(buildings.length), crowns = new Float32Array(buildings.length * 3), street = new Float32Array(buildings.length);
   const styles = new Float32Array(buildings.length), modules = new Float32Array(buildings.length * 2), openings = new Float32Array(buildings.length * 4);
-  const punched = new Float32Array(buildings.length), occupied = bake ? new Float32Array(buildings.length) : null;
+  const punched = new Float32Array(buildings.length);
   const towers = new THREE.InstancedMesh(geometry, material, buildings.length);
-  if (clock) towers.onBeforeRender = () => { clock.value = performance.now()/1000; };
+  towers.onBeforeRender = () => { clock.value = performance.now() / 1000; };
   towers.name = 'Skyline facades';
-  towers.castShadow = Boolean(bake);
   const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   buildings.forEach((box, i) => {
     rotation.setFromAxisAngle(up, box.yaw);
@@ -453,7 +384,6 @@ export function buildSkyline(plan: SkylinePlan, bake?: TowerBake, atlas?: THREE.
     modules.set(box.punched ? PUNCHED_FACADE.module : facade.module, i * 2);
     openings.set(box.punched ? PUNCHED_FACADE.opening : facade.opening, i * 4);
     punched[i] = Number(box.punched === true);
-    if (occupied) occupied[i] = Number(box.occupied === true);
   });
   geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
   geometry.setAttribute('aCrown', new THREE.InstancedBufferAttribute(crowns, 3));
@@ -462,7 +392,6 @@ export function buildSkyline(plan: SkylinePlan, bake?: TowerBake, atlas?: THREE.
   geometry.setAttribute('aWindowModule', new THREE.InstancedBufferAttribute(modules, 2));
   geometry.setAttribute('aOpening', new THREE.InstancedBufferAttribute(openings, 4));
   geometry.setAttribute('aPunched', new THREE.InstancedBufferAttribute(punched, 1));
-  if (occupied) geometry.setAttribute('aOccupied', new THREE.InstancedBufferAttribute(occupied, 1));
   towers.instanceMatrix.needsUpdate = true;
   towers.frustumCulled = false;
 

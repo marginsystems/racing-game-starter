@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { FLAT_TERRAIN } from '../../sim/body.ts';
-import { buildTrack, DUSK_CIRCUIT } from '../../sim/track.ts';
-import { createNightSky } from '../render/night-sky.ts';
+import { buildTrack, MIDNIGHT_LOOP } from '../../sim/track.ts';
+import { GAME } from '../game.ts';
+import { createCitySky } from '../render/city-sky.ts';
 import type { Stage } from '../render/stage.ts';
+import { TIMES_OF_DAY } from '../render/time-of-day.ts';
 import { buildCircuitBuildings, planCircuitBuildings } from './circuit-buildings.ts';
 import { circuitLife } from './circuit-life.ts';
 import { circuitVolume, facadeLight } from './circuit-light.ts';
@@ -18,9 +19,10 @@ export const CITY = {
   rainDensity: 0.4,
 } as const;
 
-export function buildCityVenue(stage: Stage): Venue {
-  const track = buildTrack(DUSK_CIRCUIT);
-  const sky = createNightSky(stage.scene, stage.renderer);
+export function buildCityVenue(stage: Stage, shown: boolean): Venue {
+  const track = buildTrack(MIDNIGHT_LOOP);
+  const time = TIMES_OF_DAY[GAME.sky];
+  const sky = createCitySky(stage.scene, stage.renderer, time, shown);
   const meshes = buildTrackMeshes(track, stage.reflection);
   const scenery = buildScenery(track);
   const skyline = planSkyline(track);
@@ -32,14 +34,8 @@ export function buildCityVenue(stage: Stage): Venue {
 
   const forest = forestOf(circuitTreeSpots(track).filter((spot) => !streetBuildingOccupies(skyline.streetBlocks, spot.x, spot.z)), 7);
   const group = new THREE.Group();
-  group.add(life.group, meshes.group, scenery.group, forest.group, buildSkyline({ ...skyline, streetBlocks: buildings.upper }, undefined, atlas), fronts.group, field.grid);
+  group.add(life.group, meshes.group, scenery.group, forest.group, buildSkyline({ ...skyline, streetBlocks: buildings.upper }, atlas, time.daylight), fronts.group, field.grid);
   return {
-    dispose() {
-      life.dispose();
-      field.dispose();
-      atlas.dispose();
-      meshes.road.material.lightMap?.dispose();
-    },
     track,
     sky,
     road: meshes.road,
@@ -49,7 +45,6 @@ export function buildCityVenue(stage: Stage): Venue {
     rainColour: CITY.rainColour,
     rainAmount: CITY.rainAmount,
     rainDensity: CITY.rainDensity,
-    terrain: FLAT_TERRAIN,
     update(view) {
       life.update(performance.now()/1000);
       scenery.update(view.x, view.z);

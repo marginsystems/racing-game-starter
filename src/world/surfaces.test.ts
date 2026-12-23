@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { surfaceUrl } from './surfaces.ts';
+import { MATTE_SURFACES, SCANNED_SURFACES, surfaceUrl } from './surfaces.ts';
+
+test('every surface the scenery can ask for has its pictures', () => {
+  const urls = [
+    ...SCANNED_SURFACES.flatMap((name) => (['diff', 'nor_gl', 'rough'] as const).map((kind) => surfaceUrl(name, kind))),
+    ...MATTE_SURFACES.flatMap((name) => (['diff', 'nor_gl'] as const).map((kind) => surfaceUrl(name, kind))),
+    surfaceUrl('facade', 'diff'),
+  ];
+  for (const url of urls) assert.ok(existsSync('public/' + url), url);
+});
 
 test('compressed road scans match JPEG UV orientation, full mip chains and PBR channel transfer', () => {
   const header = { width: 20, height: 24, levels: 40, dfd: 48, keyValues: 56 };

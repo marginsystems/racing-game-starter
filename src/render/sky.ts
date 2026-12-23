@@ -1,20 +1,18 @@
 import * as THREE from 'three';
 
-import type { CoastalSun } from './coastal-air.ts';
+import type { GradeLook } from './world-grade.ts';
 
 export interface Sky {
-  readonly coastalSun?: CoastalSun;
   readonly dome: THREE.Mesh;
   readonly exposure: number;
-  readonly bloomFollowsExposure?: boolean;
-  readonly daylight?: number;
+  readonly look: GradeLook;
+  readonly bloomCeiling?: number;
+  readonly glintCeiling?: number;
+  readonly lampDay: number;
   follow(x: number, z: number): void;
   update(camera: THREE.Camera, seconds: number): void;
   setShadowMapSize(size: number): void;
-  setClearSkyBlend?(enabled: boolean): void;
-  setShelter(amount: number): void;
   setActive(active: boolean): void;
-  dispose(): void;
 }
 
 export interface ShadowLightOptions {

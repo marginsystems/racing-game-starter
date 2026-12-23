@@ -1,59 +1,64 @@
-import { CAR } from '../../sim/car.ts';
-import { formatLapTime } from '../../sim/race.ts';
-import { springEasing, springSeconds, stepSpring, UI_SPRINGS, type SpringState } from '../ui-spring.ts';
+import type { TrackLayout } from '../../sim/track.ts';
+import type { ChaseView } from '../camera/chase-camera.ts';
+import { settledArea, type ScreenArea } from '../camera/menu-view.ts';
+import { springEasing, springSeconds, UI_SPRINGS } from '../ui-spring.ts';
 import { QUALITY_TIERS } from '../render/quality.ts';
-import { GAME, longestWord } from '../game.ts';
-import { createAudioControl, type AudioSetting } from './audio-control.ts';
-import { createHudIcon, type HudIconName } from './icons.ts';
-import { createQualityControl, type QualityChoice } from './quality-control.ts';
-import { createRadioControl } from './radio-control.ts';
-import { createSwapText } from './swap-text.ts';
+import type { VenueId } from '../world/venue.ts';
+import type { AudioSetting } from './audio-control.ts';
+import { createCallouts, type DriftView, type ToastTone } from './callouts.ts';
+import { courseShape, createCourseMap, type CourseShape } from './course-map.ts';
+import { make } from './dom.ts';
+import { createFrameRate } from './frame-rate.ts';
+import { createLobby } from './lobby.ts';
+import type { PaintOption } from './paint-picker.ts';
+import { createPauseMenu, type PauseChoice } from './pause-menu.ts';
+import type { QualityChoice } from './quality-control.ts';
+import { clockText, createLapReadout, createScoreReadout, type LapView, type ScoreView } from './race-readout.ts';
+import { createRadioToast } from './radio-toast.ts';
+import { createSettingsPanel } from './settings-panel.ts';
+import { createSpeedCluster, type ClusterView } from './speed-cluster.ts';
+import type { TrackOption } from './track-picker.ts';
 
-export type GameMode = 'boot' | 'lobby' | 'countdown' | 'racing' | 'leaving';
+export type { ToastTone } from './callouts.ts';
+export type { PauseChoice } from './pause-menu.ts';
+export type GameMode = 'boot' | 'lobby' | 'countdown' | 'racing' | 'paused' | 'leaving';
 
-export interface PaintOption {
-  readonly id: string;
-  readonly name: string;
-  readonly swatch: string;
+export interface CourseOption extends TrackOption {
+  readonly layout?: TrackLayout;
 }
 
-export interface HudOptions {
+export interface HudSetup {
+  readonly course: VenueId;
+  readonly courses: readonly CourseOption[];
   readonly paints: readonly PaintOption[];
-  readonly currentPaint: string;
+  readonly paint: string;
 }
-export type ToastTone = 'good' | 'best' | 'bad';
 
-export interface HudView {
-  readonly speedKmh: number;
-  readonly gear: number;
-  readonly reversing: boolean;
-  readonly rpm: number;
-  readonly boost: number;
-  readonly boosting: boolean;
-  readonly boostCooldown?: number;
-  readonly damage: number;
-  readonly lap: number;
-  readonly lapSeconds: number;
-  readonly lastLap: number | null;
-  readonly bestLap: number | null;
-  readonly driftPoints: number;
-  readonly driftMultiplier: number;
-  readonly driftActive: boolean;
-  readonly total: number;
-  readonly bestDrift: number;
-  readonly wrongWay?: boolean;
+export interface HudView extends ClusterView, LapView, ScoreView, DriftView {
+  readonly courseShare?: number;
 }
 
 export interface Hud {
   setMode(mode: GameMode): void;
   showMenu(): void;
+  menuArea(): ScreenArea;
   setReady(): void;
+  setLoading(loading: boolean): void;
+  setCourse(id: VenueId): void;
   onStart(handler: () => void): void;
   onHover(handler: () => void): void;
   onPaint(handler: (id: string) => void): void;
+  onTrack(handler: (id: string) => void): void;
+  onPause(handler: (choice: Exclude<PauseChoice, 'settings'>) => void): void;
+  readonly settingsOpen: boolean;
+  closeSettings(): boolean;
   onRadioStation(handler: () => void): void;
   onRadioNext(handler: () => void): void;
-  setRadio(station: string, track: string, hasNext: boolean): void;
+  setRadio(station: string, track: string, hasNext: boolean, announce?: boolean): void;
+  setCamera(view: ChaseView): void;
+  onCamera(handler: (view: ChaseView) => void): void;
+  setWeather(wet: boolean | null): void;
+  onWeather(handler: (wet: boolean) => void): void;
   update(view: HudView, dt: number): void;
   countdown(text: string): void;
   toast(text: string, tone: ToastTone): void;
@@ -69,76 +74,16 @@ export interface Hud {
   perf(fps: number, quality: string, width: number, height: number): void;
 }
 
-const KEYS: readonly (readonly [string, string])[] = [
-  ['W / ↑', 'Throttle'], ['S / ↓', 'Brake'], ['A D / ← →', 'Steer'], ['Space', 'Handbrake'],
-  ['Shift', 'Nitro'], ['V', 'Camera'], ['Q / E', 'Radio'], ['Mouse', 'Look around'], ['R', 'Reset'],
-  ['T', 'Weather'], ['M', 'Mute'], ['H', 'Horn'], ['G', 'Graphics'], ['Esc / P', 'Lobby'], ['Right click / C', 'Look back'],
-];
-
 const HUD = {
-  toastSeconds: 2.2,
-  countdownSeconds: 0.9,
   textSeconds: 1 / 30,
-  redlineRpm: 0.88,
-  rpmIdleK: 0.9,
-  rpmMaxK: 8.5,
-  damageVisible: 0.01,
-  damageWarn: 0.35,
-  damageCritical: 0.7,
-  boostFullMark: 0.985,
+  swipeMs: 420,
+  swipe: [{ opacity: 0, transform: 'translateX(-10%)' }, { opacity: 0.52, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(10%)' }],
+  banked: [{ transform: 'scale(1.3)', color: 'var(--accent)' }, { transform: 'scale(1)' }],
+  failed: [{ transform: 'translateX(-10px)' }, { transform: 'translateX(0)' }],
 } as const;
 
-export type NitroState = 'firing' | 'cooling' | 'refill' | 'ready';
-
-const NITRO_LABELS: Record<NitroState, string> = {
-  firing: 'BOOST',
-  cooling: 'COOLING',
-  refill: 'REFILL',
-  ready: 'READY',
-};
-
-export function nitroStateOf(boost: number, boosting: boolean, cooldown: number): NitroState {
-  if (boosting) return 'firing';
-  if (cooldown > 0) return 'cooling';
-  if (boost < CAR.boostMinToFire) return 'refill';
-  return 'ready';
-}
-
-export function meterScaleText(value: number): string {
-  const clamped = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
-  return `scaleX(${clamped.toFixed(3)})`;
-}
-
-export function formatPerfFps(fps: number): string {
-  return Number.isFinite(fps) && fps > 0 ? `${Math.round(fps)} fps` : '-- fps';
-}
-
-const SHORT_TITLE = 12;
-
-function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  element.className = className;
-  if (text) element.textContent = text;
-  return element;
-}
-
-function makeMeter(icon: HudIconName, title: string, barClass: string, initialStatus: string): {
-  readonly root: HTMLDivElement;
-  readonly bar: HTMLDivElement;
-  readonly fill: HTMLElement;
-  readonly status: HTMLSpanElement;
-} {
-  const root = make('div', `meter ${barClass}-meter`);
-  const head = make('div', 'meter-head');
-  const titleWrap = make('span', 'meter-title');
-  titleWrap.append(createHudIcon(icon, 'hud-icon meter-icon'), make('span', 'label', title));
-  const status = make('span', 'meter-status', initialStatus);
-  head.append(titleWrap, status);
-  const bar = make('div', `bar ${barClass}`);
-  const fill = make('i', '');
-  bar.append(fill);
-  root.append(head, bar);
-  return { root, bar, fill, status };
+export function pauseDetail(course: string, view: LapView | null): string {
+  return view ? `${course}  ·  Lap ${Math.max(1, view.lap)}  ·  ${clockText(view.lapSeconds)}` : course;
 }
 
 function localStorageOrNull(): Storage | null {
@@ -149,264 +94,154 @@ function localStorageOrNull(): Storage | null {
   }
 }
 
-export function createHud(root: HTMLElement, options: HudOptions): Hud {
+function corner(name: string, ...children: HTMLElement[]): HTMLElement {
+  const element = make('div', `corner ${name}`);
+  element.append(...children);
+  return element;
+}
+
+export function createHud(root: HTMLElement, { course: first, courses: options, paints, paint }: HudSetup): Hud {
+  const touch = window.matchMedia('(pointer: coarse)').matches;
   root.className = 'hud';
-  root.dataset['mode'] = 'boot';
-  root.dataset['loading'] = 'on';
-  const shade = make('div', 'shade');
-  const bootLoader = make('div', 'boot-loader', 'Loading…');
-  const lobby = make('section', 'lobby');
-  const start = make('button', 'start');
-  start.type = 'button';
-  start.disabled = true;
-  const startLabel = createSwapText('start-label', 'Loading');
-  start.append(startLabel.element);
-  const keys = make('ul', 'keys');
-  keys.append(...KEYS.map(([key, action]) => {
-    const item = document.createElement('li');
-    item.append(make('b', '', key), action);
-    return item;
-  }));
-  const paintHandlers: ((id: string) => void)[] = [];
-  const paintRow = make('div', 'paints');
-  const paintButtons: { id: string; button: HTMLButtonElement }[] = [];
-  const markPaint = (id: string): void => {
-    for (const entry of paintButtons) entry.button.classList.toggle('active', entry.id === id);
+  Object.assign(root.dataset, { mode: 'boot', loading: 'on', course: first });
+  const courses = new Map<string, CourseShape>();
+  for (const { id, layout } of options) if (layout) courses.set(id, courseShape(layout));
+  const courseOf = (id: string): CourseShape | null => courses.get(id) ?? null;
+  const nameOf = (id: string): string => options.find((option) => option.id === id)?.name ?? '';
+
+  const lobby = createLobby({ tracks: options, current: first, paints, paint, courseOf });
+  const pause = createPauseMenu();
+  const settings = createSettingsPanel({ storage: localStorageOrNull(), tiers: QUALITY_TIERS.map((tier) => tier.name) });
+  const cluster = createSpeedCluster(), map = createCourseMap(), lap = createLapReadout(), score = createScoreReadout();
+  const callouts = createCallouts(touch), radio = createRadioToast(), frameRate = createFrameRate(settings.frameRate);
+  const swipe = make('div', 'venue-swipe');
+  map.setCourse(courseOf(first));
+  settings.onFrameRate((on) => frameRate.show(on));
+  root.append(
+    make('div', 'shade'), make('div', 'corner-shade'), swipe, make('div', 'boot-loader', 'Loading'),
+    corner('top-left', lap.element, frameRate.element), corner('top-right', score.element), corner('bottom-left', radio.element, map.element), corner('bottom-right', cluster.damage, cluster.element),
+    callouts.element, callouts.countdownElement, lobby.element, pause.element, settings.element, make('div', 'curtain'),
+  );
+
+  let mode: GameMode = 'boot', course: string = first;
+  let readyShown = false, settingsOpen = false, byKeyboard = false, backToButton = false, textDue = 0;
+  let last: HudView | null = null;
+
+  const inMenu = (): boolean => mode === 'boot' || mode === 'lobby';
+  const arrange = (): void => {
+    lobby.element.inert = !inMenu() || settingsOpen;
+    pause.element.inert = mode !== 'paused' || settingsOpen;
+    settings.element.inert = !settingsOpen;
+    if (settingsOpen) root.dataset['panel'] = 'settings';
+    else delete root.dataset['panel'];
   };
-  for (const paint of options.paints) {
-    const button = make('button', 'paint-swatch');
-    button.type = 'button';
-    button.title = paint.name;
-    button.setAttribute('aria-label', paint.name);
-    button.style.setProperty('--swatch', paint.swatch);
-    button.classList.toggle('active', paint.id === options.currentPaint);
-    button.addEventListener('click', () => {
-      button.blur();
-      markPaint(paint.id);
-      for (const handler of paintHandlers) handler(paint.id);
-    });
-    paintButtons.push({ id: paint.id, button });
-    paintRow.append(button);
-  }
-  const title = make('h1', 'title', GAME.name.toUpperCase());
-  if (GAME.name.length > SHORT_TITLE) title.dataset['long'] = '';
-  title.style.setProperty('--word', String(longestWord(GAME.name)));
-  lobby.append(title, make('div', 'tagline', GAME.tagline), paintRow, start, keys);
-  const curtain = make('div', 'curtain');
-
-  const lap = make('div', 'panel lap');
-  const lapNumber = createSwapText('lap-number', '1');
-  const lapHead = make('div', 'label panel-head');
-  lapHead.append(createHudIcon('lap', 'hud-icon panel-icon'), make('span', '', 'Lap '), lapNumber.element);
-  const lapNow = make('div', 'now', formatLapTime(0));
-  const lapRows = make('div', 'rows');
-  const lapLast = createSwapText('lap-time', formatLapTime(null)), lapBest = createSwapText('lap-time', formatLapTime(null));
-  lapRows.append(make('span', '', 'Last'), lapLast.element, make('span', '', 'Best'), lapBest.element);
-  lap.append(lapHead, lapNow, lapRows);
-
-  const score = make('div', 'panel score');
-  const total = make('div', 'total', '0');
-  const bestDrift = createSwapText('best', 'Best drift 0');
-  const scoreHead = make('div', 'label panel-head panel-head-right');
-  scoreHead.append(make('span', '', 'Score'), createHudIcon('score', 'hud-icon panel-icon'));
-  score.append(scoreHead, total, bestDrift.element);
-
-  const drift = make('div', 'drift');
-  const driftPoints = make('div', 'points', '0');
-  const driftMulti = createSwapText('multi', '×1');
-  drift.append(make('div', 'label', 'Drift'), driftPoints, driftMulti.element);
-
-  const wrongWay = make('div', 'wrong-way', 'WRONG WAY  ·  R TO RESET');
-  const toast = createSwapText('toast');
-  const countdown = createSwapText('countdown');
-
-  const speedo = make('div', 'panel speedo');
-  const speedRow = make('div', 'telemetry-top');
-  const gearBadge = make('div', 'gear-badge');
-  const gear = createSwapText('gear', '1');
-  gearBadge.append(make('span', 'gear-caption', 'GEAR'), gear.element);
-  const speedReadout = make('div', 'speed-readout');
-  const speed = make('div', 'speed', '0');
-  speedReadout.append(speed, make('div', 'unit', 'KM/H'));
-  speedRow.append(gearBadge, speedReadout);
-  const rpmMeter = makeMeter('rpm', 'RPM', 'rpm', '1.0k');
-  const nitroMeter = makeMeter('nitro', 'Nitro', 'boost', 'READY');
-  const damageMeter = makeMeter('chassis', 'Chassis', 'damage', 'OK');
-  speedo.append(speedRow, rpmMeter.root, nitroMeter.root, damageMeter.root);
-
-  const storage = localStorageOrNull();
-  const audio = createAudioControl(storage);
-  const quality = createQualityControl(storage, QUALITY_TIERS.map((tier) => tier.name));
-  audio.element.append(quality.element);
-  const radio = createRadioControl();
-  const perf = make('div', 'perf');
-  const perfFps = make('span', 'fps', '-- fps');
-  const perfQuality = createSwapText('quality', '');
-  const perfSize = make('span', 'size', '');
-  perf.append(perfFps, perfQuality.element, perfSize);
-
-  const showToast = (text: string, tone: ToastTone): void => {
-    toast.element.dataset['tone'] = tone;
-    toast.set(text);
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.set(''), HUD.toastSeconds * 1000);
+  const openSettings = (open: boolean): void => {
+    settingsOpen = open;
+    arrange();
+    if (open) {
+      backToButton = byKeyboard;
+      settings.focus();
+    } else if (mode === 'paused') pause.focus(backToButton ? 'settings' : 'resume');
+    else if (inMenu() && backToButton) lobby.focusSettings();
   };
-  root.append(shade, bootLoader, lobby, lap, score, drift, wrongWay, toast.element, countdown.element, speedo, radio.element, audio.element, perf, curtain);
+  lobby.onSettings(() => openSettings(true));
+  pause.onPick((choice) => { if (choice === 'settings') openSettings(true); });
+  settings.onClose(() => openSettings(false));
+  window.addEventListener('keydown', () => { byKeyboard = true; }, true);
+  window.addEventListener('pointerdown', () => { byKeyboard = false; }, true);
+  arrange();
 
-  const totalSpring: SpringState = { x: 0, v: 0 };
-  let toastTimer = 0, countdownTimer = 0, textDue = 0;
-  let mode: GameMode = 'boot';
-  let readyShown = false;
-  let lastRpmFill = '', lastNitroFill = '', lastDamageFill = '';
-  let lastSpeedText = '0', lastRpmText = '1.0k', lastNitroText = 'READY', lastDamageText = 'OK';
-  let lastLapNowText = lapNow.textContent ?? '', lastTotalText = '0', lastDriftPointsText = '0';
-
-  const pulse = (element: HTMLElement, frames: Keyframe[]): void => {
-    element.animate(frames, { duration: springSeconds(UI_SPRINGS.bouncy) * 1000, easing: springEasing(UI_SPRINGS.bouncy) });
+  const pulse = (element: HTMLElement, frames: readonly Keyframe[]): void => {
+    element.animate([...frames], { duration: springSeconds(UI_SPRINGS.bouncy) * 1000, easing: springEasing(UI_SPRINGS.bouncy) });
   };
 
   return {
+    menuArea() {
+      return settledArea(lobby.element, window.innerWidth, window.innerHeight);
+    },
     setMode(next) {
+      const before = mode;
       mode = next;
+      settingsOpen = settingsOpen && (inMenu() || mode === 'paused');
       root.dataset['mode'] = next;
-      if (next === 'lobby') startLabel.set('Race');
+      arrange();
+      if (next === 'paused') {
+        callouts.clear();
+        pause.describe(pauseDetail(nameOf(course), last));
+        pause.focus('resume');
+      }
+      if (before !== 'paused' && (next === 'countdown' || (next === 'racing' && before !== 'countdown'))) radio.show();
     },
     showMenu() {
       if (readyShown) return;
       root.dataset['loading'] = 'world';
-      paintRow.inert = true;
+      lobby.setBusy(true);
     },
     setReady() {
       readyShown = true;
       delete root.dataset['loading'];
-      paintRow.inert = false;
-      start.disabled = false;
-      startLabel.set('Race');
+      lobby.setBusy(false);
+      lobby.setReady(true);
     },
-    onStart(handler) {
-      start.addEventListener('click', () => {
-        start.blur();
-        handler();
-      });
+    setLoading(loading) {
+      if (loading) root.dataset['loading'] = 'world';
+      else delete root.dataset['loading'];
+      lobby.setBusy(loading);
+      lobby.setReady(!loading);
     },
-    onHover(handler) {
-      start.addEventListener('pointerenter', handler);
+    setCourse(id) {
+      course = id;
+      root.dataset['course'] = course;
+      lobby.picker.setCurrent(course);
+      map.setCourse(courseOf(course));
+      if (readyShown) swipe.animate([...HUD.swipe], { duration: HUD.swipeMs, easing: springEasing(UI_SPRINGS.smooth) });
     },
-    onPaint(handler) { paintHandlers.push(handler); },
-    onRadioStation(handler) { radio?.onStation(handler); },
-    onRadioNext(handler) { radio?.onNext(handler); },
-    setRadio(station, track, hasNext) { radio?.setDisplay(station, track, hasNext); },
+    onStart: lobby.onStart,
+    onHover: lobby.onHover,
+    onPaint: lobby.paints.onPick,
+    onTrack: lobby.picker.onChange,
+    onPause(handler) { pause.onPick((choice) => { if (choice !== 'settings') handler(choice); }); },
+    get settingsOpen() { return settingsOpen; },
+    closeSettings() {
+      if (!settingsOpen) return false;
+      openSettings(false);
+      return true;
+    },
+    onRadioStation: settings.onStation,
+    onRadioNext: settings.onNextSong,
+    setRadio(station, track, hasNext, announce = false) {
+      settings.setSong(station, track, hasNext);
+      radio.setSong(station, track);
+      if (announce) radio.show();
+    },
+    setCamera: settings.showCamera,
+    onCamera: settings.onCamera,
+    setWeather: settings.showWeather,
+    onWeather: settings.onWeather,
     update(view, dt) {
-      stepSpring(totalSpring, view.total, UI_SPRINGS.smooth, dt);
-      const rpmFill = meterScaleText(view.rpm);
-      if (rpmFill !== lastRpmFill) {
-        lastRpmFill = rpmFill;
-        rpmMeter.fill.style.transform = rpmFill;
-      }
-      const nitroFill = meterScaleText(view.boost);
-      if (nitroFill !== lastNitroFill) {
-        lastNitroFill = nitroFill;
-        nitroMeter.fill.style.transform = nitroFill;
-      }
-      const damageFill = meterScaleText(view.damage);
-      if (damageFill !== lastDamageFill) {
-        lastDamageFill = damageFill;
-        damageMeter.fill.style.transform = damageFill;
-      }
+      last = view;
+      cluster.sweep(view, dt);
+      map.update(view.courseShare ?? 0, dt, view.lap > 0);
+      score.roll(view, dt);
       textDue -= dt;
       if (textDue > 0) return;
       textDue = HUD.textSeconds;
-      const speedText = String(Math.round(view.speedKmh));
-      if (speedText !== lastSpeedText) {
-        lastSpeedText = speedText;
-        speed.textContent = speedText;
-      }
-      gear.set(view.reversing ? 'R' : String(view.gear + 1));
-      const rpmK = HUD.rpmIdleK + view.rpm * (HUD.rpmMaxK - HUD.rpmIdleK);
-      const rpmText = `${rpmK.toFixed(1)}k`;
-      if (rpmText !== lastRpmText) {
-        lastRpmText = rpmText;
-        rpmMeter.status.textContent = rpmText;
-      }
-      const redline = view.rpm >= HUD.redlineRpm && !view.reversing;
-      speedo.classList.toggle('redline', redline);
-
-      const cooldown = view.boostCooldown ?? 0;
-      const nitroState = nitroStateOf(view.boost, view.boosting, cooldown);
-      const refilling = nitroState === 'ready' && view.boost < HUD.boostFullMark;
-      nitroMeter.root.dataset['state'] = nitroState;
-      nitroMeter.root.classList.toggle('charging', refilling);
-      nitroMeter.bar.classList.toggle('firing', view.boosting);
-      const nitroText = nitroState === 'cooling'
-        ? `${NITRO_LABELS.cooling} ${cooldown.toFixed(1)}s`
-        : refilling
-          ? `${Math.round(view.boost * 100)}%`
-          : view.boost >= HUD.boostFullMark && !view.boosting
-            ? 'FULL'
-            : NITRO_LABELS[nitroState];
-      if (nitroText !== lastNitroText) {
-        lastNitroText = nitroText;
-        nitroMeter.status.textContent = nitroText;
-      }
-
-      const damageSeverity = view.damage >= HUD.damageCritical ? 'critical' : view.damage >= HUD.damageWarn ? 'warn' : view.damage >= HUD.damageVisible ? 'scuffed' : 'clean';
-      damageMeter.root.dataset['severity'] = damageSeverity;
-      const damageText = damageSeverity === 'clean' ? 'OK' : `${Math.round(view.damage * 100)}%`;
-      if (damageText !== lastDamageText) {
-        lastDamageText = damageText;
-        damageMeter.status.textContent = damageText;
-      }
-
-      wrongWay.classList.toggle('on', Boolean(view.wrongWay) && mode === 'racing');
-      lapNumber.set(String(Math.max(1, view.lap)));
-      const lapNowText = formatLapTime(view.lapSeconds);
-      if (lapNowText !== lastLapNowText) {
-        lastLapNowText = lapNowText;
-        lapNow.textContent = lapNowText;
-      }
-      lapLast.set(formatLapTime(view.lastLap));
-      lapBest.set(formatLapTime(view.bestLap));
-      const totalText = Math.max(0, Math.round(totalSpring.x)).toLocaleString('en-US');
-      if (totalText !== lastTotalText) {
-        lastTotalText = totalText;
-        total.textContent = totalText;
-      }
-      bestDrift.set(`Best drift ${view.bestDrift.toLocaleString('en-US')}`);
-      drift.classList.toggle('on', view.driftActive && mode === 'racing');
-      if (view.driftActive) {
-        const driftPointsText = Math.round(view.driftPoints).toLocaleString('en-US');
-        if (driftPointsText !== lastDriftPointsText) {
-          lastDriftPointsText = driftPointsText;
-          driftPoints.textContent = driftPointsText;
-        }
-        driftMulti.set(`×${view.driftMultiplier}`);
-      }
+      cluster.write(view);
+      lap.write(view);
+      score.write(view);
+      callouts.write(view, mode === 'racing');
     },
-    countdown(text) {
-      countdown.set(text);
-      window.clearTimeout(countdownTimer);
-      countdownTimer = window.setTimeout(() => countdown.set(''), HUD.countdownSeconds * 1000);
-    },
-    toast(text, tone) {
-      showToast(text, tone);
-    },
-    driftBanked() {
-      pulse(total, [{ transform: 'scale(1.35)', color: '#7dffb0' }, { transform: 'scale(1)', color: '#f3f6fb' }]);
-    },
-    driftFailed() {
-      pulse(score, [{ transform: 'translateX(-12px)' }, { transform: 'translateX(0)' }]);
-    },
-    get audio() { return audio.setting; },
-    onAudio(handler) { audio.onChange(handler); },
-    toggleMute() { return audio.toggleMute(); },
-    get quality() { return quality.choice; },
-    onQuality(handler) { quality.onChange(handler); },
-    setQuality(choice) { quality.set(choice); },
-    forceQuality(choice) { quality.force(choice); },
-    perf(fps, quality, width, height) {
-      perfFps.textContent = formatPerfFps(fps);
-      perfQuality.set(quality);
-      perfSize.textContent = `${width}×${height}`;
-    },
+    countdown: callouts.countdown,
+    toast: callouts.toast,
+    driftBanked() { pulse(score.total, HUD.banked); },
+    driftFailed() { pulse(score.element, HUD.failed); },
+    get audio() { return settings.audio.setting; },
+    onAudio: settings.audio.onChange,
+    toggleMute: settings.audio.toggleMute,
+    get quality() { return settings.quality.choice; },
+    onQuality: settings.quality.onChange,
+    setQuality: settings.quality.set,
+    forceQuality: settings.quality.force,
+    perf: frameRate.write,
   };
 }

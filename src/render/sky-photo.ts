@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 
 export const SKY_PHOTO = {
-  overcast: 'hdr/malibu-overcast-sky.webp',
-  clear: 'hdr/malibu-clear-sky.webp',
-  night: 'hdr/malibu-night-sky-4k.webp',
+  cloudy: 'hdr/sky-cloudy.webp',
+  clear: 'hdr/sky-clear.webp',
+  night: 'hdr/sky-night.webp',
   encodeGain: 32,
   encodeStops: 19,
   nightExposure: 0.032,
-  overcastNightPhotoShare: 0.42,
-  cloudFade: [0.5, 0.93],
 } as const;
 
 export async function loadVisibleSkyPhoto(url: string): Promise<THREE.Texture | null> {

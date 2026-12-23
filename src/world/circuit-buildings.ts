@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { boxes, type BoxPlacement } from './coast/ribbon.ts';
+import { boxes, type BoxPlacement } from './boxes.ts';
 import { seededRandom } from './random.ts';
 import { surfaceMaps } from './surfaces.ts';
 import { towerFacadeStyle, type TowerBox } from './skyline.ts';
