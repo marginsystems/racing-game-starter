@@ -90,7 +90,6 @@ async function boot(): Promise<void> {
   const controls = createControls(window);
   hudRoot.append(createTouchControls(controls));
   const audio = createAudio();
-  const anyOf = <T>(list: readonly T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
   const smoke = new Particles({ capacity: 900, map: smokeTexture(), atlasColumns: VAPOUR.tileColumns, additive: false, gravity: -0.9, drag: 1.2 });
   const playerExhaust = createPlayerExhaust((puff) => smoke.spawn(puff));
   const sparks = new Particles({ capacity: 500, map: radialGlowTexture(), additive: true, gravity: 9, drag: 0.6 });
@@ -140,7 +139,7 @@ async function boot(): Promise<void> {
   settleCamera();
   const seatCamera = (): void => { camera.cabin = scenes.cockpit ? active.carVisual.root : null; };
   const pickCamera = async (view: ChaseView): Promise<void> => {
-    if (view === 'cockpit') await scenes.loadCockpit(selectedPaint);
+    if (view === 'cockpit') await scenes.loadCockpit(() => selectedPaint);
     seatCamera();
     hud.setCamera(camera.chooseView(view));
     stage.resetShutter();
@@ -251,7 +250,7 @@ async function boot(): Promise<void> {
   function startCountdown(): void {
     camera.setMode('chase', car);
     stage.resetShutter();
-    void scenes.loadCockpit(selectedPaint);
+    void scenes.loadCockpit(() => selectedPaint);
     mode = 'countdown';
     countdown = COUNTDOWN_SECONDS + COUNTDOWN_LEAD_SECONDS;
     countdownShown = COUNTDOWN_SECONDS + 1;

@@ -49,7 +49,7 @@ export class FakeElement {
   }
   get textContent(): string { return this.own + this.children.map((child) => child.textContent).join(''); }
   set textContent(text: string) {
-    this.children.length = 0;
+    this.empty();
     this.own = text;
   }
 
@@ -61,8 +61,12 @@ export class FakeElement {
       this.children.push(child);
     }
   }
-  replaceChildren(...nodes: (FakeElement | string)[]): void {
+  private empty(): void {
+    for (const child of this.children) child.parent = null;
     this.children.length = 0;
+  }
+  replaceChildren(...nodes: (FakeElement | string)[]): void {
+    this.empty();
     this.own = '';
     this.append(...nodes);
   }

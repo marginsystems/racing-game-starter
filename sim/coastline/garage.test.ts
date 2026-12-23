@@ -37,3 +37,21 @@ test('the nitro setting makes the boost push harder and last longer', () => {
   assert.ok(more.top > stock.top + 4, `${stock.top} to ${more.top}`);
   assert.ok(more.boosted > stock.boosted + 0.5, `${stock.boosted} to ${more.boosted}`);
 });
+
+function brakingMetres(power: CarPower): number {
+  const setup = carSetup(power), car = createCar(open), top = setup.road.topSpeed, input: CarInput = { ...IDLE_INPUT, brake: 1 };
+  car.vx = Math.sin(car.yaw) * top;
+  car.vz = Math.cos(car.yaw) * top;
+  car.speed = car.forwardSpeed = top;
+  let metres = 0;
+  while (car.speed > 20) {
+    finishCarStep(car, input, false, raceDrive(car, input, DT, 0, false, setup), DT, true, setup.tune);
+    metres += car.speed * DT;
+  }
+  return metres;
+}
+
+test('a faster car has the grip to slow down for the same bend', () => {
+  const stock = brakingMetres(STOCK_POWER), fast = brakingMetres({ speed: 1.5, nitro: 1 });
+  assert.ok(fast < stock * 1.8, `${stock} to ${fast}`);
+});

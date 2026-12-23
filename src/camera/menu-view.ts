@@ -12,6 +12,10 @@ export interface MenuShot {
   readonly lift: number;
 }
 
+export function settledArea({ offsetLeft, offsetTop, offsetWidth, offsetHeight }: Pick<HTMLElement, 'offsetLeft' | 'offsetTop' | 'offsetWidth' | 'offsetHeight'>, width: number, height: number): ScreenArea {
+  return { left: offsetLeft / width, right: (offsetLeft + offsetWidth) / width, top: offsetTop / height, bottom: (offsetTop + offsetHeight) / height };
+}
+
 export const WHOLE_SCREEN: ScreenArea = { left: 0, right: 1, top: 0, bottom: 1 };
 
 export const MENU_VIEW = {

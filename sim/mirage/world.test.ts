@@ -57,6 +57,19 @@ test('dusk becomes day only while every tile and the sky are fully night', () =>
   assert.ok(TURN.duskFadeTo < WAVES.dissolve.trigger);
 });
 
+test('no wall tile ahead of the car jumps between day and night', () => {
+  const lap = 2595, ahead = lap + STATION.tunnelFrom;
+  for (let tile = 7; tile < ahead; tile += 7) {
+    let last = nightPhase(0, tile, 20);
+    for (let station = 1; station <= Math.min(tile, lap); station += 1) {
+      const now = nightPhase(station, tile, 20);
+      assert.ok(Math.abs(now - last) < 0.05, `tile ${tile} at ${station}`);
+      last = now;
+    }
+    if (tile > lap) assert.equal(last, 0);
+  }
+});
+
 test('no part of the world jumps between two metres of road', () => {
   let last = worldAt(0);
   for (let station = 1; station < 2595; station += 1) {
