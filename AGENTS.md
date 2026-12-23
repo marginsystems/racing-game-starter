@@ -4,10 +4,10 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 
 ## Commands
 
-- `npm run settings`: writes `game.json` into the built page. Under a second, and needs no packages.
+- `npm run settings`: writes `game.json` into the built page, `dist/index.html`. Under a second, and needs no packages. The packed game comes built. In a fresh clone there is no `dist` yet: run `npm run build` once first.
 - `npm run build`: checks the types, then writes the site to `dist`. About 10 seconds. If `node_modules` is missing, run `npm ci` first.
 - `npm test`: every test, about a minute on a small machine. Run it after changing code in `sim/` or `src/`.
-- A change to `game.json` alone needs neither: run `npm run settings`. In Mergestorm, then publish it.
+- A change to `game.json` alone needs no new build and no tests once there is a `dist`: run `npm run settings`. In Mergestorm, then publish it.
 - `npm run dev` or `npm start`: serves the game. `npm start` serves `dist`, so build first.
 
 ## The changes people ask for most
@@ -19,11 +19,12 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 | Another name or line under it | `name`, `tagline`. The name is also the page title and the lettering on the liveries. |
 | Another car colour | `paint`, a hex colour such as `"#e8102a"` |
 | Dry road | `"rain": false` |
-| A faster or slower car | `speed`. 1 is stock, 1.3 is 30% more top speed and power, from 0.5 to 2. The speed dial grows with it. Above about 1.5 the corners get hard. |
-| More or less nitro | `nitro`. 1 is stock, 2 pushes twice as hard, lasts twice as long and fills twice as fast, from 0.25 to 4. |
-| Sunset instead of night | `"sky": "sunset"`. The other value is `"night"`. |
+| Another place | `"track": "mirage"`, a coast road that goes from day to night. `"city"` is the wet city at night. Both stay in the menu; this is the one that opens first. |
+| A faster or slower car | `speed`, from 0.7 to 1.5. 1 is stock, 1.3 is 30% more top speed and power. The speed dial grows with it. |
+| More or less nitro | `nitro`, from 0.5 to 8. A full tank lasts that many times as long. It also pushes harder and fills faster: twice as much at 4. |
+| Sunset instead of night | `"sky": "sunset"`, for the city. The other value is `"night"`. |
 
-"Make it faster, more nitro, sunset instead of night" is `"speed": 1.3, "nitro": 2, "sky": "sunset"`, and `"rain": false` if the road should be dry.
+"Make it faster, more nitro, sunset instead of night" is `"speed": 1.3, "nitro": 4, "sky": "sunset"`, and `"rain": false` if the road should be dry.
 
 - Other sky colours, or a new time of day: `src/render/time-of-day.ts`. Each entry of `TIMES_OF_DAY` holds the sun, the sky from top to horizon, the glow, the clouds, the fog and the picture's colours. For a new one, add its name to `SKY_NAMES` in `src/game.ts` and an entry to `TIMES_OF_DAY`.
 - `sky` sets Midnight Loop. Mirage Coast changes from day to dusk to night along the lap: its colours are `DAY`, `DUSK` and `NIGHT` in `src/world/mirage/sky.ts`, and `TURN` in `sim/mirage/world.ts` says where on the lap each one starts.
@@ -45,6 +46,12 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 - `src/camera/chase-camera.ts`: the cameras. `menu-view.ts` keeps the car clear of the menu on every screen, and `cabin-view.ts` is the driver's seat. `src/fx/`: rain, smoke, skid marks, sparks. `src/audio/`: sounds and the radio.
 - `src/render/`: the renderer, the sky, lighting and quality levels.
 - `public/`: models, textures, sounds. Every file has a row in `ASSETS.md` with its author and license. Add a row when you add a file, and keep the credits: some licenses require them.
+
+## How to check a change
+
+- A setting in `game.json`: run `npm run settings` and publish it. No test needs a change: `src/game.test.ts` only checks that every value is there and can be used.
+- Code: `npm run typecheck`, then the test file beside the file you changed, for example `node --test src/hud/lobby.test.ts`. `npm test` runs everything.
+- The stock car's own numbers (`STOCK_CAR` in `sim/coastline/garage.ts`, `CAR` in `sim/coastline/drive.ts`) are pinned by the recorded drives in `sim/coastline/race.test.ts`. If you change that car on purpose, expect those to fail. Most are stored as a checksum: a failing test prints the new value as `actual`, so copy it over the old one.
 
 ## Things that are easy to break
 

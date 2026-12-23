@@ -3,11 +3,11 @@ import type { Fixtures } from '../../sim/coastline/fixtures.ts';
 import { MIRAGE_COAST } from '../../sim/mirage/course.ts';
 import { MIDNIGHT_LOOP, type Track, type TrackLayout } from '../../sim/track.ts';
 import type { ChaseView } from '../camera/chase-camera.ts';
-import { storageKey } from '../game.ts';
+import { GAME, storageKey, type TrackName } from '../game.ts';
 import type { Sky } from '../render/sky.ts';
 import type { RoadSurface } from './road-material.ts';
 
-export type VenueId = 'city' | 'mirage';
+export type VenueId = TrackName;
 
 export interface VenueInfo {
   readonly id: VenueId;
@@ -21,7 +21,6 @@ export const VENUES: readonly VenueInfo[] = [
   { id: 'mirage', name: 'Mirage Coast', layout: MIRAGE_COAST, view: 'chase' },
 ];
 
-export const DEFAULT_VENUE: VenueId = 'city';
 export const VENUE_STORAGE_KEY = storageKey('track');
 export const VENUE_QUERY = 'track';
 
@@ -50,8 +49,8 @@ export interface Venue {
 
 export const venueById = (id: string | null): VenueInfo | null => VENUES.find((venue) => venue.id === id) ?? null;
 
-export function chooseVenue(search: string, stored: string | null): VenueInfo {
-  const found = venueById(new URLSearchParams(search).get(VENUE_QUERY)) ?? venueById(stored) ?? venueById(DEFAULT_VENUE);
+export function chooseVenue(search: string, stored: string | null, first: VenueId = GAME.track): VenueInfo {
+  const found = venueById(new URLSearchParams(search).get(VENUE_QUERY)) ?? venueById(stored) ?? venueById(first);
   if (!found) throw new Error('no venues are defined');
   return found;
 }

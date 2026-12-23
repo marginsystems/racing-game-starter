@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseVenue, DEFAULT_VENUE, venueAddress, venueById, VENUES } from './venue.ts';
+import { GAME } from '../game.ts';
+import { chooseVenue, venueAddress, venueById, VENUES } from './venue.ts';
 
 test('the game opens on the default course unless the address or a saved choice names another', () => {
-  assert.equal(chooseVenue('', null).id, DEFAULT_VENUE);
-  assert.equal(chooseVenue('', 'somewhere').id, DEFAULT_VENUE);
-  assert.equal(chooseVenue('?track=somewhere', null).id, DEFAULT_VENUE);
+  assert.equal(chooseVenue('', null).id, GAME.track);
+  assert.equal(chooseVenue('', 'somewhere').id, GAME.track);
+  assert.equal(chooseVenue('?track=somewhere', null).id, GAME.track);
   for (const { id } of VENUES) {
     assert.equal(chooseVenue('', id).id, id);
-    assert.equal(chooseVenue(`?track=${id}`, DEFAULT_VENUE).id, id);
+    assert.equal(chooseVenue('', null, id).id, id);
+    assert.equal(chooseVenue(`?track=${id}`, GAME.track).id, id);
   }
 });
 

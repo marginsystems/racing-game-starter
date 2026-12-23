@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { LIMITS } from '../../src/game.ts';
+import { seededRandom } from '../../src/world/random.ts';
 import { createCar, IDLE_INPUT, type CarInput } from '../car.ts';
+import { createKeyboardDriver } from '../circuit-driver.ts';
+import { MIRAGE_COAST } from '../mirage/course.ts';
 import { buildTrack, MIDNIGHT_LOOP, type Track } from '../track.ts';
 import { finishCarStep } from './drive.ts';
 import { carSetup, STOCK_CAR, STOCK_POWER, type CarPower } from './garage.ts';
-import { raceDrive } from './race.ts';
+import { createCircuitDrive, raceDrive } from './race.ts';
 
 const DT = 1 / 120;
+const LAP_LIMIT_SECONDS = 150;
 const open: Track = buildTrack(MIDNIGHT_LOOP);
 
 function sprint(power: CarPower, seconds: number, boost: boolean): { top: number; boosted: number; gears: number } {
@@ -55,3 +60,23 @@ test('a faster car has the grip to slow down for the same bend', () => {
   const stock = brakingMetres(STOCK_POWER), fast = brakingMetres({ speed: 1.5, nitro: 1 });
   assert.ok(fast < stock * 1.8, `${stock} to ${fast}`);
 });
+
+for (const [name, layout] of [['Midnight Loop', MIDNIGHT_LOOP], ['Mirage Coast', MIRAGE_COAST]] as const) {
+  test(`the slowest and the fastest car the settings allow both get around ${name}`, async () => {
+    const course = buildTrack(layout), seconds: number[] = [];
+    for (const speed of [LIMITS.speed[0], 1, LIMITS.speed[1]]) {
+      const drive = await createCircuitDrive(course, { speed, nitro: 1 }), car = createCar(course);
+      const read = createKeyboardDriver(course, { reactionSeconds: 0.15, pace: 0.62, drifts: false, tapSeconds: 0, tapPastMetres: 0, random: seededRandom(1) });
+      let time = 0;
+      drive.reset(car);
+      while (time < LAP_LIMIT_SECONDS && car.distance < course.length) {
+        drive.step(car, read(car, DT), course, DT, 0);
+        time += DT;
+      }
+      drive.dispose();
+      assert.ok(car.distance >= course.length, `speed ${speed}: ${Math.round(car.distance)} of ${Math.round(course.length)} metres in ${LAP_LIMIT_SECONDS} seconds`);
+      seconds.push(time);
+    }
+    assert.ok(seconds[0]! > seconds[1]!, seconds.join(', '));
+  });
+}
