@@ -55,7 +55,7 @@
 .track-option:active { transform: scale(0.98); }
 .track-card.active .track-option { background: var(--fill-on); color: var(--ink); }
 .track-card .track-option:focus-visible { background: var(--fill-focus); color: var(--ink); }
-.track-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-name { padding-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track-length { position: absolute; left: 12px; bottom: 9px; color: var(--dim); pointer-events: none; }
 .course-outline { position: absolute; right: 12px; bottom: 11px; height: 34px; max-width: 58px; overflow: visible; pointer-events: none; }
 .course-outline path { fill: none; stroke: var(--ink); stroke-width: 2.2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: 0.5; transition: stroke var(--fade), opacity var(--fade); }
