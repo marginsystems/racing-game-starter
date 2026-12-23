@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { createChassis, strikeBodyAt } from '../../sim/chassis.ts';
 import { CarDamage } from './car-damage.ts';
-import { articulateBody, isChassisArticulated, panelMotion, splitBody } from './crash-body.ts';
+import { articulateBody, frontWrecked, isChassisArticulated, panelMotion, splitBody } from './crash-body.ts';
 
 test('detached bodywork stays on the road and the windshield disappears on just the ejected car', () => {
   const body = new THREE.Matrix4().makeTranslation(1, 0, 10);
@@ -109,4 +109,13 @@ test('front nose damage hinges the hood upward to expose the engine bay and deta
   assert.ok(Math.abs(flying.determinant() - 1) < 1e-4);
   const movedBody = new THREE.Matrix4().makeTranslation(15, 0, 25);
   assert.ok(move(movedBody, 'hood', f).equals(flying));
+});
+
+test('the front counts as wrecked once the bonnet lifts or comes off, not after a knock from behind', () => {
+  const car = createChassis('supercar');
+  assert.equal(frontWrecked(undefined) || frontWrecked(car), false);
+  car.crush.tail = 1;
+  assert.equal(frontWrecked(car), false);
+  car.crush.nose = 0.3;
+  assert.equal(frontWrecked(car), true);
 });

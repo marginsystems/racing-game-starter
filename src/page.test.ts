@@ -3,6 +3,6 @@ import { test } from 'node:test';
 import { readStorage, writeStorage } from './page.ts';
 
 test('storage reads as empty and refuses writes where the page has none', () => {
-  assert.equal(readStorage('rainline.track'), null);
-  assert.equal(writeStorage('rainline.track', 'coast'), false);
+  assert.equal(readStorage('game.track'), null);
+  assert.equal(writeStorage('game.track', 'coast'), false);
 });

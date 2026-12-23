@@ -14,7 +14,7 @@ test('visible panoramas keep the orientation of the Radiance lighting maps', asy
     texture.minFilter = NearestFilter;
     return texture;
   });
-  const backdrop = await loadVisibleSkyPhoto(SKY_PHOTO.overcast);
+  const backdrop = await loadVisibleSkyPhoto(SKY_PHOTO.cloudy);
   assert.ok(backdrop);
   assert.equal(radiance.flipY, true);
   assert.equal(backdrop.flipY, radiance.flipY);

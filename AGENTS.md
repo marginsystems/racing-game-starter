@@ -1,34 +1,64 @@
 # Racing game
 
-A 3D night drift racing game on Three.js and TypeScript, built with Vite. It runs in the browser with no server code. Change it in place: do not rewrite it in another engine or start again from an empty page.
+A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two courses, Midnight Loop (a city at night) and Mirage Coast (a coast road by day, dusk and night). It runs in the browser; `serve.mjs` only hands out the built files. Change it in place: do not rewrite it in another engine or start again from an empty page.
 
 ## Commands
 
-- `npm run build`: checks the types, then writes the site to `dist`. About 10 seconds.
+- `npm run settings`: writes `game.json` into the built page, `dist/index.html`. Under a second, and needs no packages. The packed game comes built. In a fresh clone there is no `dist` yet: run `npm run build` once first.
+- `npm run build`: checks the types, then writes the site to `dist`. About 10 seconds. If `node_modules` is missing, run `npm ci` first.
 - `npm test`: every test, about a minute on a small machine. Run it after changing code in `sim/` or `src/`.
-- A change to `game.json` alone (name, tagline, paint, rain) needs neither. In Mergestorm, publish it: publishing runs the build.
+- A change to `game.json` alone needs no new build and no tests once there is a `dist`: run `npm run settings`. In Mergestorm, then publish it.
 - `npm run dev` or `npm start`: serves the game. `npm start` serves `dist`, so build first.
+
+## The changes people ask for most
+
+`game.json` is written into the built page, so run `npm run settings` after a change.
+
+| Asked for | Change |
+| --- | --- |
+| Another name or line under it | `name`, `tagline`. The name is also the page title and the lettering on the liveries. |
+| Another car colour | `paint`, a hex colour such as `"#e8102a"` |
+| Dry road | `"rain": false` |
+| Another place | `"track": "mirage"`, a coast road that goes from day to night. `"city"` is the wet city at night. Both stay in the menu; this is the one that opens first. |
+| A faster or slower car | `speed`, from 0.7 to 1.5. 1 is stock, 1.3 is 30% more top speed and power. The speed dial grows with it. |
+| More or less nitro | `nitro`, from 0.5 to 8. A full tank lasts that many times as long. It also pushes harder and fills faster: twice as much at 4. |
+| Sunset instead of night | `"sky": "sunset"`, for the city. The other value is `"night"`. |
+
+"Make it faster, more nitro, sunset instead of night" is `"speed": 1.3, "nitro": 4, "sky": "sunset"`, and `"rain": false` if the road should be dry.
+
+- Other sky colours, or a new time of day: `src/render/time-of-day.ts`. Each entry of `TIMES_OF_DAY` holds the sun, the sky from top to horizon, the glow, the clouds, the fog and the picture's colours. For a new one, add its name to `SKY_NAMES` in `src/game.ts` and an entry to `TIMES_OF_DAY`.
+- `sky` sets Midnight Loop. Mirage Coast changes from day to dusk to night along the lap: its colours are `DAY`, `DUSK` and `NIGHT` in `src/world/mirage/sky.ts`, and `TURN` in `sim/mirage/world.ts` says where on the lap each one starts.
+- How the car drives beyond speed and nitro (grip, drift, braking, steering): `STOCK_CAR` in `sim/coastline/garage.ts`.
+- A paint: add a line to `STOCK_PAINTS` in `src/world/car-model.ts`. It appears in the lobby by itself.
+- A livery: add its name to `LIVERY_IDS` and an entry to `LIVERIES` in `src/world/car-livery.ts` (copy one, change its `inks`), then a line with `livery` to `STOCK_PAINTS`. The words and signs on the cars are drawn in `src/world/car-marks.ts`.
+- A course: `VENUES` in `src/world/venue.ts` lists the courses for the lobby. The centre line is a list of `straight(metres)` and `bend(radius, degrees)`: `MIDNIGHT_SECTIONS` in `sim/track.ts` and `SECTIONS` in `sim/mirage/course.ts`. The scenery is built in `src/world/city-venue.ts` and `src/world/mirage/venue.ts`. For one course only, take the other line out of `VENUES`: the picker goes away by itself. Read "Things that are easy to break" before you move a road.
 
 ## Where things are
 
-- `game.json`: the name, the tagline, the car's first colour (`paint`, a hex colour) and `rain`. Built into the page, so build again after a change.
 - `sim/`: the rules and the physics, with no graphics.
-  - `coastline/garage.ts`: how the race car drives: power, grip, drift, braking, top speed. Change these numbers first.
-  - `car.ts`: the shared car numbers (`CAR`), such as nitro and gears.
-  - `track.ts`: the circuit. `switchbackPoints` is the centre line; `DUSK_CIRCUIT` has the widths.
+  - `coastline/garage.ts`: the car's numbers. `coastline/drive.ts`: how they turn into motion, with the gears and the nitro (`CAR`).
+  - `track.ts`: Midnight Loop, and what every course is made of. `mirage/`: Mirage Coast, its hills, its jump and its day.
   - `race.ts`: laps and lap times. `drift-score.ts`: drift points and combos (`DRIFT_SCORE`).
-- `src/main.ts`: starts the game and runs each frame. `src/race-scene.ts` loads the world and the car.
+- `src/main.ts`: starts the game and runs each frame. `src/race-scene.ts` loads the courses, the car and the cockpit.
 - `src/input.ts`: keyboard and gamepad. `src/hud/touch-controls.ts`: the phone buttons.
-- `src/hud/hud.ts` and `src/styles/hud.css`: the menu, the panels and the messages on screen. Keep everything at the bottom above `--floor`: a Mergestorm preview puts a 32 pixel bar over the bottom of the page. On phones, place everything at the top from `--ceiling`, which stays below the notch.
-- `src/world/car-model.ts`: the car model, its paints (`STOCK_PAINTS`) and lights. `src/world/skyline.ts`, `scenery.ts`, `trees.ts`: the city.
-- `src/camera/chase-camera.ts`: the cameras. `src/fx/`: rain, smoke, skid marks, sparks. `src/audio/`: sounds and the radio.
-- `src/render/`: the renderer, lighting and quality levels.
+- `src/hud/hud.ts`: everything on screen. `lobby.ts` is the menu, `speed-cluster.ts` the dial, `race-readout.ts` the times, `settings-panel.ts` the settings. The styles are in `src/styles/`: `tokens.css` (colours and sizes), `menu.css`, `hud.css` and `drive.css`, `touch.css`. Keep everything at the bottom above `--floor`: a Mergestorm preview puts a 32 pixel bar over the bottom of the page. On phones, place everything at the top from `--ceiling`, which stays below the notch.
+- `src/world/car-model.ts`: the car, its paints and lights. `src/world/cockpit.ts`: the dials and mirrors inside. `src/world/skyline.ts`, `scenery.ts`, `trees.ts`: the city.
+- `src/camera/chase-camera.ts`: the cameras. `menu-view.ts` keeps the car clear of the menu on every screen, and `cabin-view.ts` is the driver's seat. `src/fx/`: rain, smoke, skid marks, sparks. `src/audio/`: sounds and the radio.
+- `src/render/`: the renderer, the sky, lighting and quality levels.
 - `public/`: models, textures, sounds. Every file has a row in `ASSETS.md` with its author and license. Add a row when you add a file, and keep the credits: some licenses require them.
+
+## How to check a change
+
+- A setting in `game.json`: run `npm run settings` and publish it. No test needs a change: `src/game.test.ts` only checks that every value is there and can be used.
+- The picture a shared link shows is in `public/share/`, one for each car colour and place. `npm run settings` picks it. After a change to how the game looks, put your own 1200 × 630 picture in `public/`, name it in the `og:image` tag of `index.html` and drop the `og:image` line from `PLACES` in `settings.mjs`.
+- Code: `npm run typecheck`, then the test file beside the file you changed, for example `node --test src/hud/lobby.test.ts`. `npm test` runs everything.
+- The stock car's own numbers (`STOCK_CAR` in `sim/coastline/garage.ts`, `CAR` in `sim/coastline/drive.ts`) are pinned by the recorded drives in `sim/coastline/race.test.ts`. If you change that car on purpose, expect those to fail. Most are stored as a checksum: a failing test prints the new value as `actual`, so copy it over the old one.
 
 ## Things that are easy to break
 
-- The city's light is baked for this circuit at night, in `public/circuit/`. If the centre line changes, the road falls back to even light and the walls keep a plain night tone, and the checks in `src/world/circuit-light.test.ts` no longer match: change those checks with the track. Keep a new circuit inside the area in `VOLUME` (`src/world/circuit-light.ts`). The drift arrows in `src/world/track-mesh.ts` and the drift demo in `src/capture-mode.ts` use the distances in `SWITCHBACK`.
-- The scene is made for night. There is no day sky or day lighting in the project. For daytime, add a sky picture and new lights, and say that it is a bigger change.
+- The city's light is baked for Midnight Loop at night, in `public/circuit/`. If the centre line changes, the road falls back to even light and the walls keep a plain night tone, and the checks in `src/world/circuit-light.test.ts` no longer match: change those checks with the track. Keep a new circuit inside the area in `VOLUME` (`src/world/circuit-light.ts`).
+- Mirage Coast's light is baked in `public/mirage/light.bin` for its buildings and road as they are. If they change, the file no longer fits, the console says so, and the course keeps its live lights without the baked ones. Its tunnel, ramp and jump use the distances in `STATION` (`sim/mirage/course.ts`): change them together with `SECTIONS`.
+- Only Mirage Coast's own code and files may load `public/mirage/`, so the first race stays quick to load.
 - Distances are in metres and speeds in metres per second. The physics runs on a fixed step, separate from drawing.
 - Saved choices use the key prefix in `src/game.ts`.
 - Use no real car brand, logo, livery or track name. The car is called the Strada.
@@ -36,14 +66,14 @@ A 3D night drift racing game on Three.js and TypeScript, built with Vite. It run
 
 ## Look at your change
 
-Open the game with `?mute=1` so it stays silent.
+Open the game with `?mute=1` so it stays silent. `&track=city` or `&track=mirage` picks the course, and V changes the camera in a race.
 
 A machine without a graphics card draws on the processor, and one frame takes 10 seconds or more. The game notices this by itself: it starts at the lowest graphics level, draws the menu once and rests until a click, a key or a new window size. When `body[data-still="done"]` appears, take the picture. Allow two minutes for each page, and open one page at a time.
 
 - `?mute=1&still=1` draws the menu once on any machine.
-- `?mute=1&capture=drift` starts in a race and drives itself. Add `&still=1` for one picture of the race.
+- `?mute=1&capture=drift` starts in a race and drives itself. Add `&still=1` for one picture of the race, `&track=mirage` for the other course and `&view=cockpit` for the driver's seat.
 
-Before this project was packed, the menu and a race were pictured at 1440 and 390 pixels wide, on a small phone and a phone held sideways, in rain and dry, with short and long names: no errors, nothing cut off, nothing overlapping. Look again only after a change to the page or the scene, not after a new name, tagline, paint or rain.
+Before this project was packed, the menu and a race were pictured at 1440 and 390 pixels wide, in a chat's side panel, on a small phone and a phone held sideways, in rain and dry, at night and at sunset, with short and long names, and Mirage Coast and the cockpit on a desktop and a phone: no errors, nothing cut off, nothing overlapping. Look again only after a change to the page or the scene, not after a change to `game.json`.
 
 Keep pictures and test scripts out of the project, or in `.scratch`, which git ignores. A picture without a graphics card is dark and rough compared with what players see. Judge the layout and the colours in it, not the smoothness.
 

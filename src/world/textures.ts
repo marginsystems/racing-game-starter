@@ -19,6 +19,12 @@ function textureOf(canvas: HTMLCanvasElement, colour: boolean): THREE.CanvasText
   return texture;
 }
 
+export function paintedTexture(width: number, height: number, paint: (context: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const { canvas, context } = canvasOf(width, height);
+  paint(context);
+  return textureOf(canvas, true);
+}
+
 export function radialGlowTexture(): THREE.CanvasTexture {
   const { canvas, context } = canvasOf(128, 128);
   const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -158,17 +164,6 @@ export function headlightBeamTexture(): THREE.CanvasTexture {
   sides.addColorStop(1, 'rgba(255,255,255,0)');
   context.fillStyle = sides;
   context.fillRect(0, 0, width, height);
-  return textureOf(canvas, false);
-}
-
-export function edgeGlowTexture(): THREE.CanvasTexture {
-  const { canvas, context } = canvasOf(64, 4);
-  const gradient = context.createLinearGradient(0, 0, 64, 0);
-  gradient.addColorStop(0, 'rgba(255,255,255,1)');
-  gradient.addColorStop(0.3, 'rgba(255,255,255,0.3)');
-  gradient.addColorStop(1, 'rgba(255,255,255,0)');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 64, 4);
   return textureOf(canvas, false);
 }
 

@@ -1,12 +1,13 @@
+import { mod } from '../../sim/math.ts';
 import { KERB } from '../../sim/track-surface.ts';
 import { roadLight } from './circuit-light.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SWITCHBACK, sampleAt, type Track, type TrackSample } from '../../sim/track.ts';
+import { driftEntries, sampleAt, type Track, type TrackSample } from '../../sim/track.ts';
 import { UNREFLECTED_LAYER, type PlanarReflection } from '../render/reflection.ts';
 import { createRoadSurface, ROAD, roadPaint, type RoadSurface } from './road-material.ts';
 import { surfaceMaps } from './surfaces.ts';
-import { beside, boxes } from './coast/ribbon.ts';
+import { beside, boxes } from './boxes.ts';
 import { checkerTexture, kerbPaintTexture } from './textures.ts';
 
 interface Edge {
@@ -45,6 +46,10 @@ export const TRACK_LOOK = {
   dashMetres: 6,
   kerbRise: KERB.rise,
   kerbStripeMetres: 5,
+  gateMetres: 60,
+  gateSpacing: 12,
+  gateBarMetres: 1.6,
+  gateColour: 0xffab24,
 } as const;
 
 function strip(track: Track, a: Edge, b: Edge, options: StripOptions): THREE.BufferGeometry {
@@ -100,6 +105,11 @@ diffuseColor.rgb *= (0.93 + 0.09 * castTone) * (1.0 - 0.25 * joint - 0.19 * damp
   return material;
 }
 
+export function gateBarAt(gate: number, station: number, lap: number): boolean {
+  const lead = mod(gate - station, lap);
+  return lead < TRACK_LOOK.gateMetres && lead % TRACK_LOOK.gateSpacing < TRACK_LOOK.gateBarMetres;
+}
+
 function mirrored(track: Track, a: Edge, b: Edge, options: StripOptions): THREE.BufferGeometry {
   const left = strip(track, a, b, options);
   const right = strip(track, { ...b, lateral: -b.lateral }, { ...a, lateral: -a.lateral }, options);
@@ -135,14 +145,11 @@ export function buildTrackMeshes(track: Track, reflection: PlanarReflection): Tr
   group.add(lines);
   overlays.push(lines);
 
-  const gates = [SWITCHBACK.entry, SWITCHBACK.leftTap, SWITCHBACK.rightTap];
+  const gates = driftEntries(track);
   const bars = mirrored(track, { lateral: hw - 4.5, y: TRACK_LOOK.overlayHeight, u: 0 }, { lateral: hw - 0.9, y: TRACK_LOOK.overlayHeight, u: 1 }, {
-    step: 1, vScale: 1, include: ({ s }) => gates.some(gate => {
-      const lead = gate - (s % (track.length / 2));
-      return lead >= 0 && lead < 9 && lead % 4 < 1;
-    }),
+    step: 1, vScale: 1, include: ({ s }) => gates.some((gate) => gateBarAt(gate, s, track.length)),
   });
-  const markers = new THREE.Mesh(bars, roadPaint(0xffab24, TRACK_LOOK.paintRoughness));
+  const markers = new THREE.Mesh(bars, roadPaint(TRACK_LOOK.gateColour, TRACK_LOOK.paintRoughness));
   markers.receiveShadow = true;
   group.add(markers);
   overlays.push(markers);

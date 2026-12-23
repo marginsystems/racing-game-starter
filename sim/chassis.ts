@@ -94,12 +94,6 @@ export function strikeBodyAt(f: Chassis, x: number, y: number, z: number, damage
   record(f, x, z, damage, true);
 }
 
-export function strikeWorldPoint(car: Pick<CarState, 'x' | 'z' | 'yaw' | 'structure'>, y: number, tx: number, ty: number, tz: number, damage: number) {
-  if (!car.structure) return;
-  const c = M.cos(car.yaw), s = M.sin(car.yaw), dx = tx - car.x, dz = tz - car.z;
-  strikeBodyAt(car.structure, dx * c - dz * s, ty - y, dz * c + dx * s, damage);
-}
-
 function stepFragment(piece: Fragment, dt: number, fallbackGround: number, flatTargetRoll: number, groundAt?: (x: number, z: number) => number): void {
   if (piece.age >= CHASSIS.debrisLife) return;
   piece.age += dt;

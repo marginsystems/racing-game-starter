@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { smoothstep } from '../../sim/math.ts';
 import { CameraShutter, SHUTTER } from './camera-shutter.ts';
-import { COASTAL_AIR_FRAGMENT, CoastalAir } from './coastal-air.ts';
 import { EXHAUST_HEAT, ExhaustHeat } from './exhaust-heat.ts';
 
 export interface LensShader {
@@ -28,10 +27,24 @@ export function speedLineStrength(forwardSpeed: number, tierScale: number): numb
 
 export const LENS_SPEED_LINES = 'uSpeedLines';
 const STREET_LENS = { narrowFov: 40, wideFov: 78, mildBarrel: 0.018, wideBarrel: 0.046 } as const;
-const EDGE_BLUR = { start: 0.22, full: 0.52, samples: 6, onset: 16, peak: 56, trail: 0.015, nitro: 0.005 } as const;
+export const EDGE_BLUR = {
+  start: 0.24,
+  full: 0.58,
+  focusY: 0.45,
+  sideWeight: [1.42, 0.74],
+  pull: [1.18, 0.72],
+  farTapWeight: 0.42,
+  onset: 10,
+  peak: 54,
+  speedShare: 0.85,
+  trail: 0.038,
+  nitro: 0.024,
+} as const;
 
-export function edgeBlur(speed: number, boost: boolean): number {
-  return smoothstep(EDGE_BLUR.onset, EDGE_BLUR.peak, speed) * (EDGE_BLUR.trail + (boost ? EDGE_BLUR.nitro : 0));
+export function edgeBlur(rush: number, forwardSpeed: number, boost: boolean): number {
+  if (forwardSpeed <= 0) return 0;
+  const share = smoothstep(EDGE_BLUR.onset, EDGE_BLUR.peak, forwardSpeed) * EDGE_BLUR.speedShare;
+  return Math.max(rush, share) * EDGE_BLUR.trail + (boost ? EDGE_BLUR.nitro : 0);
 }
 
 export function barrelStrength(verticalFov: number): number {
@@ -41,7 +54,6 @@ export function barrelStrength(verticalFov: number): number {
 export const LENS_BLUR = 'uBlur';
 export const LENS_ABERRATION = 'uAberration';
 export const LENS_VIGNETTE = 'uVignette';
-export const LENS_SATURATION = 'uSaturation';
 export const LENS_GRAIN = 'uGrain';
 export const LENS_TIME = 'uTime';
 export const LENS_DROPS = 'uDrops';
@@ -59,7 +71,6 @@ export const LENS_DROPLETS = {
   presentShare: 0.32,
 } as const;
 export const GRADE = {
-  saturation: 0.94,
   grain: 0.012,
   grainSeedWrapSeconds: 97,
 } as const;
@@ -69,40 +80,57 @@ export const finiteChannel = (channel: string, ceiling: number): string => `( ${
 export const finiteRgb = (name: string, ceiling: number = HDR_CEILING): string => `vec3( ${finiteChannel(`${name}.r`, ceiling)}, ${finiteChannel(`${name}.g`, ceiling)}, ${finiteChannel(`${name}.b`, ceiling)} )`;
 export const BLOOM_FINITE_GUARD = `texel = vec4( ${finiteRgb('texel')}, ${finiteChannel('texel.a', 1)} );`;
 
+export const BLOOM_CEILING = 'uBloomCeiling';
+export const BLOOM_CEILING_LEAST = 0.01;
+export const bloomCeilingOf = (ceiling: number | null): number => Math.max(ceiling ?? HDR_CEILING, BLOOM_CEILING_LEAST);
+const BLOOM_LIMIT = `texel.rgb *= ${BLOOM_CEILING} / max( ${BLOOM_CEILING}, max( texel.r, max( texel.g, texel.b ) ) );`;
+
 export function guardedHighPass(fragmentShader: string): string {
   if (fragmentShader.includes(BLOOM_FINITE_GUARD)) return fragmentShader;
   if (!fragmentShader.includes(BLOOM_TEXEL_READ)) throw new Error('the bloom high pass no longer reads tDiffuse into texel');
-  return fragmentShader.replace(BLOOM_TEXEL_READ, `${BLOOM_TEXEL_READ}\n${BLOOM_FINITE_GUARD}`);
+  return `uniform float ${BLOOM_CEILING};\n${fragmentShader.replace(BLOOM_TEXEL_READ, `${BLOOM_TEXEL_READ}\n${BLOOM_FINITE_GUARD}\n${BLOOM_LIMIT}`)}`;
 }
 
-export function createLensShader(heat = new ExhaustHeat(), depth: THREE.DepthTexture | null = null, near = 0.3, far = 1600, shutter = new CameraShutter(), air = new CoastalAir()): LensShader {
+export function createLensShader(heat = new ExhaustHeat(), depth: THREE.DepthTexture | null = null, near = 0.3, far = 1600, shutter = new CameraShutter()): LensShader {
   return {
-    uniforms: { tDiffuse: { value: null }, [LENS_BLUR]: { value: 0 }, [LENS_SPEED_LINES]: { value: 0 }, [LENS_ABERRATION]: { value: 0 }, [LENS_VIGNETTE]: { value: 0.5 }, [LENS_SATURATION]: { value: GRADE.saturation }, [LENS_GRAIN]: { value: GRADE.grain }, [LENS_TIME]: { value: 0 }, [LENS_DROPS]: { value: 0 }, [LENS_DROP_SECONDS]: { value: 0 }, [LENS_ASPECT]: { value: 1 },
+    uniforms: { tDiffuse: { value: null }, [LENS_BLUR]: { value: 0 }, [LENS_SPEED_LINES]: { value: 0 }, [LENS_ABERRATION]: { value: 0 }, [LENS_VIGNETTE]: { value: 0.5 }, [LENS_GRAIN]: { value: GRADE.grain }, [LENS_TIME]: { value: 0 }, [LENS_DROPS]: { value: 0 }, [LENS_DROP_SECONDS]: { value: 0 }, [LENS_ASPECT]: { value: 1 },
       [LENS_HEAT_COUNT]: { value: 0 }, [LENS_HEAT_STRENGTH]: { value: 0 },
       uBarrel: { value: 0 }, uShutter: { value: 0 }, uPreviousClip: { value: shutter.previousClipFromClip },
       uVehicleFromClip: { value: shutter.vehicleFromClip }, uScreenSize: { value: shutter.screenSize },
-      ...air.uniforms,
       uHeatBounds: { value: heat.bounds }, uHeatSegments: { value: heat.segments }, uHeatShapes: { value: heat.shapes },
       uHeatDepth: { value: depth }, uHeatClip: { value: new THREE.Vector2(near, far) },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `#include <packing>
-uniform sampler2D tDiffuse; uniform float uSpeedLines; uniform float uBlur; uniform float uAberration; uniform float uVignette; uniform float uSaturation; uniform float uGrain; uniform float uTime; uniform float uDrops; uniform float uDropSeconds; uniform float uAspect; varying vec2 vUv;
+uniform sampler2D tDiffuse; uniform float uSpeedLines; uniform float uBlur; uniform float uAberration; uniform float uVignette; uniform float uGrain; uniform float uTime; uniform float uDrops; uniform float uDropSeconds; uniform float uAspect; varying vec2 vUv;
 uniform sampler2D uHeatDepth; uniform vec2 uHeatClip; uniform int uHeatCount; uniform float uHeatStrength;
 uniform vec4 uHeatBounds[${EXHAUST_HEAT.plumes}], uHeatSegments[${EXHAUST_HEAT.plumes}], uHeatShapes[${EXHAUST_HEAT.plumes}];
 uniform float uBarrel, uShutter;
 uniform mat4 uPreviousClip, uVehicleFromClip;
 uniform vec2 uScreenSize;
+bool insideVehicle(vec2 uv, float depth){
+  if(depth >= 1.0) return false;
+  vec4 local = uVehicleFromClip * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
+  if(local.w <= 0.0) return false;
+  vec3 body = local.xyz / max(local.w, 0.000001) - vec3(0.0, ${SHUTTER.carCentreY}, 0.0);
+  return all(lessThan(abs(body), vec3(${SHUTTER.carHalfExtents.join(', ')})));
+}
+bool vehicleOnRay(vec2 uv){
+  vec4 nearClip = uVehicleFromClip * vec4(uv * 2.0 - 1.0, -1.0, 1.0);
+  vec4 farClip = uVehicleFromClip * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+  vec3 halfExtents = vec3(${SHUTTER.carHalfExtents.join(', ')});
+  vec3 from = nearClip.xyz / nearClip.w - vec3(0.0, ${SHUTTER.carCentreY}, 0.0);
+  vec3 ray = farClip.xyz / farClip.w - nearClip.xyz / nearClip.w;
+  ray = mix(ray, vec3(0.000001), lessThan(abs(ray), vec3(0.000001)));
+  vec3 first = (-halfExtents - from) / ray, second = (halfExtents - from) / ray;
+  vec3 enter = min(first, second), leave = max(first, second);
+  return min(min(leave.x, leave.y), leave.z) > max(max(max(enter.x, enter.y), enter.z), 0.0);
+}
 vec2 shutterTrail(vec2 uv, float depth){
   if(depth >= 1.0) return vec2(0.0);
-  vec4 clip = vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
-  vec4 previous = uPreviousClip * clip, local = uVehicleFromClip * clip;
-  if(previous.w <= 0.0 || local.w <= 0.0) return vec2(0.0);
-  vec3 body = local.xyz / max(local.w, 0.000001) - vec3(0.0, ${SHUTTER.carCentreY}, 0.0);
-  if(all(lessThan(abs(body), vec3(${SHUTTER.carHalfExtents.join(', ')})))) return vec2(0.0);
+  vec4 previous = uPreviousClip * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
+  if(previous.w <= 0.0) return vec2(0.0);
   vec2 pixels = ((previous.xy / max(previous.w, 0.000001)) * 0.5 + 0.5 - uv) * uScreenSize * uShutter;
-  vec2 radial = (vec2(0.5, 0.55) - uv) * uScreenSize * uBlur;
-  pixels += radial * smoothstep(0.18, 0.48, abs(uv.x - 0.5));
   float limit = uScreenSize.y * ${SHUTTER.maxScreenHeights};
   return pixels * min(1.0, limit / max(length(pixels), 0.001)) / uScreenSize;
 }
@@ -131,7 +159,6 @@ vec2 heatDisplacement(vec2 uv){
   offset /= max(1.0, length(offset));
   return offset * vec2(1.0 / max(uAspect, 0.01), 1.0) * uHeatStrength;
 }
-${COASTAL_AIR_FRAGMENT}
 float dropHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float speedLine(vec2 uv){
   vec2 offset = uv - 0.5;
@@ -180,43 +207,43 @@ void main(){
   if(uHeatCount > 0) fromCentre += heatDisplacement(sceneUv);
   vec2 source = 0.5 + fromCentre;
   vec3 colour = lensTap(source);
-  float peripheral = length((vUv - vec2(0.5, 0.55)) * vec2(1.0, 0.46));
-  if(uShutter > 0.0){
-    float depth = texture2D(uHeatDepth, source).x;
-    vec2 trail = shutterTrail(source, depth) * (1.0 - wet) * smoothstep(${SHUTTER.trailFadeFrom}, ${SHUTTER.trailFadeTo}, reach);
+  vec2 side = source - vec2(0.5, ${EDGE_BLUR.focusY});
+  float edge = uBlur > 0.0 ? smoothstep(${EDGE_BLUR.start}, ${EDGE_BLUR.full}, length(side * vec2(${EDGE_BLUR.sideWeight.join(', ')}))) * (1.0 - wet) : 0.0;
+  float depth = uShutter > 0.0 ? texture2D(uHeatDepth, source).x : 1.0;
+  if((uShutter > 0.0 || edge > 0.0) && !(uShutter > 0.0 ? insideVehicle(source, depth) : vehicleOnRay(source))){
+    vec2 shutter = uShutter > 0.0 ? shutterTrail(source, depth) * (1.0 - wet) * smoothstep(${SHUTTER.trailFadeFrom}, ${SHUTTER.trailFadeTo}, reach) : vec2(0.0);
+    vec2 trail = shutter - side * vec2(${EDGE_BLUR.pull.join(', ')}) * uBlur * edge;
     if(length(trail * uScreenSize) > ${SHUTTER.multiSamplePixels}){
-      float centreZ = -perspectiveDepthToViewZ(depth, uHeatClip.x, uHeatClip.y);
+      bool layered = length(shutter * uScreenSize) > 0.01 && depth < 1.0;
+      float centreZ = layered ? -perspectiveDepthToViewZ(depth, uHeatClip.x, uHeatClip.y) : 0.0;
       float total = 1.0;
       for(int i = 1; i < ${SHUTTER.velocitySamples}; i++){
-        vec2 tap = clamp(source + trail * float(i) / ${(SHUTTER.velocitySamples - 1).toFixed(1)}, vec2(0.0), vec2(1.0));
-        float tapDepth = texture2D(uHeatDepth, tap).x;
-        float tapZ = -perspectiveDepthToViewZ(tapDepth, uHeatClip.x, uHeatClip.y);
-        float difference = abs(tapZ - centreZ) / max(1.0, centreZ);
-        float weight = tapDepth < 1.0 ? 1.0 - smoothstep(${SHUTTER.depthTolerance.join(', ')}, difference) : 0.0;
+        float share = float(i) / ${(SHUTTER.velocitySamples - 1).toFixed(1)};
+        vec2 tap = clamp(source + trail * share, vec2(0.0), vec2(1.0));
+        float weight = edge > 0.0 ? mix(1.0, ${EDGE_BLUR.farTapWeight}, share) : 1.0;
+        if(layered){
+          float tapDepth = texture2D(uHeatDepth, tap).x;
+          float tapZ = -perspectiveDepthToViewZ(tapDepth, uHeatClip.x, uHeatClip.y);
+          float difference = abs(tapZ - centreZ) / max(1.0, centreZ);
+          weight *= tapDepth < 1.0 ? 1.0 - smoothstep(${SHUTTER.depthTolerance.join(', ')}, difference) : 0.0;
+        }
         if(weight > 0.0) colour += lensTap(tap) * weight;
         total += weight;
       }
       colour /= total;
     }
-  }else if(uBlur > 0.0 && peripheral > ${EDGE_BLUR.start}){
-    vec2 stepUv = (source - vec2(0.5, 0.55)) * uBlur * (1.0 - wet) * smoothstep(${EDGE_BLUR.start}, ${EDGE_BLUR.full}, peripheral) / ${(EDGE_BLUR.samples - 1).toFixed(1)};
-    for(int i = 1; i < ${EDGE_BLUR.samples}; i++){
-      colour += lensTap(source - stepUv * float(i));
-    }
-    colour /= ${EDGE_BLUR.samples.toFixed(1)};
   }
   if(uAberration > 0.0){
     vec2 shift = fromCentre * reach * uAberration;
-    colour.r = mix(colour.r, lensTap(source + shift).r, 0.5);
-    colour.b = mix(colour.b, lensTap(source - shift).b, 0.5);
+    vec3 straight = lensTap(source);
+    colour.r = max(colour.r + (lensTap(source + shift).r - straight.r) * 0.5, 0.0);
+    colour.b = max(colour.b + (lensTap(source - shift).b - straight.b) * 0.5, 0.0);
   }
-  if(uAirSteps > 0) colour += coastalScatter(source);
   colour *= 1.0 - ${LENS_DROPLETS.rimDarkening.toFixed(2)} * wet * smoothstep(0.45, 1.0, length(drop.xy));
   colour += ${LENS_DROPLETS.highlight.toFixed(2)} * wet * (1.0 - smoothstep(0.0, 0.35, length(drop.xy - vec2(-0.3, 0.35))));
   colour *= mix(1.0, 1.0 - smoothstep(0.3, 0.95, reach), uVignette);
   if(uSpeedLines > 0.0) colour += vec3(uSpeedLines * speedLine(vUv));
-  float luma = dot(colour, vec3(0.2126, 0.7152, 0.0722));
-  colour = max(mix(vec3(luma), colour, uSaturation), 0.0);
+  colour = max(colour, 0.0);
   float grain = fract(sin(dot(gl_FragCoord.xy + uTime * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   colour *= 1.0 + grain * uGrain;
   gl_FragColor = vec4(colour, 1.0);

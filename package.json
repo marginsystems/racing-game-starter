@@ -3,14 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "A 3D night drift racing game for the browser, on Three.js and TypeScript.",
+  "description": "A 3D drift racing game for the browser, on Three.js and TypeScript.",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test 'sim/**/*.test.ts' 'src/**/*.test.ts' 'test/**/*.test.ts'",
     "build": "tsc -p tsconfig.json && vite build",
+    "settings": "node settings.mjs",
     "preview": "vite preview",
-    "start": "vite preview --host ${HOST:-localhost} --port ${PORT:-4173} --strictPort"
+    "start": "node serve.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",

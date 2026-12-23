@@ -72,17 +72,21 @@ The game is a trimmed copy of [Rainline](https://github.com/marginsystems/rainli
 | `public/circuit/facades.bin` | Rainline contributors, Cycles façade irradiance |  | MIT |
 | `public/circuit/night.sh.bin` | Rainline contributors, Cycles L2 probe grid |  | MIT |
 | `public/circuit/road.bin` | Rainline contributors, baked irradiance across the driving surface |  | MIT |
-| `public/hdr/city_night_1k.hdr` | [Modern Buildings Night](https://polyhaven.com/a/modern_buildings_night), Poly Haven | 1k | CC0 1.0 |
-| `public/hdr/malibu-night-sky-4k.webp` | [Qwantani Night (Pure Sky)](https://polyhaven.com/a/qwantani_night_puresky) by Greg Zaal and Jarod Guest, Poly Haven |  | CC0 1.0 |
-| `public/models/strada.glb` | Body and forged wheels adapted from [this model](https://sketchfab.com/models/f61f211f21c442e68fb4a1fc0cc0d6ea) by SDC PERFORMANCE™️, who is not affiliated with this game | Rainline conversion with its own engine bay, finishes and badges; then fewer triangles, WebP textures and Draco compression | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `public/hdr/city_night_512.hdr` | [Modern Buildings Night](https://polyhaven.com/a/modern_buildings_night), Poly Haven | Resized to 512 px | CC0 1.0 |
+| `public/hdr/sky-clear.webp` | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest, Poly Haven | 4K, brightness packed as a logarithm in WebP | CC0 1.0 |
+| `public/hdr/sky-night.webp` | [Qwantani Night (Pure Sky)](https://polyhaven.com/a/qwantani_night_puresky) by Greg Zaal and Jarod Guest, Poly Haven |  | CC0 1.0 |
+| `public/hdr/sky-cloudy.webp` | [Kloofendal Overcast (Pure Sky)](https://polyhaven.com/a/kloofendal_overcast_puresky) by Greg Zaal, Poly Haven | 4K, brightness packed as a logarithm in WebP | CC0 1.0 |
+| `public/mirage/light.bin` | Rainline contributors, Cycles light of Mirage Coast by day and by night |  | MIT |
+| `public/models/cockpit.glb` | Rainline contributors, modelled in Blender | Fewer triangles, Draco compression | MIT |
+| `public/models/strada.glb` | Body and forged wheels adapted from [this model](https://sketchfab.com/models/f61f211f21c442e68fb4a1fc0cc0d6ea) by SDC PERFORMANCE™️, who is not affiliated with this game | Own engine bay, rear, finishes and badges added in Rainline; then fewer triangles, WebP textures and Draco compression | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `public/textures/asphalt_diff.jpg` | [Asphalt 04](https://polyhaven.com/a/asphalt_04), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
 | `public/textures/asphalt_diff.ktx2` | [Asphalt 04](https://polyhaven.com/a/asphalt_04), Poly Haven | ETC1S q210 with lower-left origin and full mip chain | CC0 1.0 |
 | `public/textures/asphalt_nor_gl.jpg` | [Asphalt 04](https://polyhaven.com/a/asphalt_04), Poly Haven | Re-encoded as JPEG quality 90 | CC0 1.0 |
 | `public/textures/asphalt_nor_gl.ktx2` | [Asphalt 04](https://polyhaven.com/a/asphalt_04), Poly Haven | ETC1S q210 with lower-left origin and full mip chain | CC0 1.0 |
 | `public/textures/asphalt_rough.jpg` | [Asphalt 04](https://polyhaven.com/a/asphalt_04), Sergej Majboroda and Jenelle van Heerden, Poly Haven | 1K packed displacement (R) and roughness (G/B), JPEG quality 90 with full chroma resolution | CC0 1.0 |
 | `public/textures/asphalt_rough.ktx2` | [Asphalt 04](https://polyhaven.com/a/asphalt_04), Sergej Majboroda and Jenelle van Heerden, Poly Haven | ETC1S q210 with lower-left origin and full mip chain | CC0 1.0 |
-| `public/textures/bark_diff.jpg` | [Pine Bark](https://polyhaven.com/a/pine_bark), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
-| `public/textures/bark_nor_gl.jpg` | [Pine Bark](https://polyhaven.com/a/pine_bark), Poly Haven | Re-encoded as JPEG quality 90 | CC0 1.0 |
+| `public/textures/bark_diff.jpg` | [Pine Bark](https://polyhaven.com/a/pine_bark), Poly Haven | Re-encoded as JPEG quality 78 | CC0 1.0 |
+| `public/textures/bark_nor_gl.jpg` | [Pine Bark](https://polyhaven.com/a/pine_bark), Poly Haven | Re-encoded as JPEG quality 78 | CC0 1.0 |
 | `public/textures/brick_diff.jpg` | [Red Brick](https://polyhaven.com/a/red_brick) by Rob Tuytel, Poly Haven | Resized to 512 px | CC0 1.0 |
 | `public/textures/brick_nor_gl.jpg` | [Red Brick](https://polyhaven.com/a/red_brick) by Rob Tuytel, Poly Haven | Resized to 512 px | CC0 1.0 |
 | `public/textures/brick_rough.jpg` | [Red Brick](https://polyhaven.com/a/red_brick) by Rob Tuytel, Poly Haven | Resized to 512 px | CC0 1.0 |
@@ -93,15 +97,28 @@ The game is a trimmed copy of [Rainline](https://github.com/marginsystems/rainli
 | `public/textures/concrete_rough.jpg` | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
 | `public/textures/concrete_rough.ktx2` | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete), Poly Haven | ETC1S q210 with lower-left origin and full mip chain | CC0 1.0 |
 | `public/textures/facade_diff.jpg` | [Rectangular Facade Tiles 02](https://polyhaven.com/a/rectangular_facade_tiles_02) by Charlotte Baglioni, Poly Haven | Resized to 512 px | CC0 1.0 |
-| `public/textures/facade_nor_gl.jpg` | [Rectangular Facade Tiles 02](https://polyhaven.com/a/rectangular_facade_tiles_02) by Charlotte Baglioni, Poly Haven | Resized to 512 px | CC0 1.0 |
-| `public/textures/facade_rough.jpg` | [Rectangular Facade Tiles 02](https://polyhaven.com/a/rectangular_facade_tiles_02) by Charlotte Baglioni, Poly Haven | Resized to 512 px | CC0 1.0 |
 | `public/textures/fir-bough.webp` | [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) by Rico Cilliers and Rob Tuytel, Poly Haven | Cropped bough color and alpha merged into one WebP | CC0 1.0 |
 | `public/textures/fir-tip.webp` | [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) by Rico Cilliers and Rob Tuytel, Poly Haven | Cropped branch tip color and alpha merged into one WebP | CC0 1.0 |
 | `public/textures/grass_diff.jpg` | [Leafy Grass](https://polyhaven.com/a/leafy_grass), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
 | `public/textures/grass_nor_gl.jpg` | [Leafy Grass](https://polyhaven.com/a/leafy_grass), Poly Haven | Re-encoded as JPEG quality 90 | CC0 1.0 |
-| `public/textures/hill_grass_diff.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K JPEG quality 85, circuit verges and Malibu hillsides | CC0 1.0 |
-| `public/textures/hill_grass_nor_gl.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K OpenGL normal, JPEG quality 85 | CC0 1.0 |
-| `public/textures/hill_grass_rough.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K roughness, JPEG quality 85 | CC0 1.0 |
+| `public/textures/hill_grass_diff.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K JPEG quality 78, circuit verges and Malibu hillsides | CC0 1.0 |
+| `public/textures/hill_grass_nor_gl.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K OpenGL normal, JPEG quality 78 | CC0 1.0 |
+| `public/textures/hill_grass_rough.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel, Poly Haven | 1K roughness, JPEG quality 78 | CC0 1.0 |
+| `public/textures/hill_rock_diff.jpg` | [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02) by Rob Tuytel, Poly Haven | 512 px, JPEG quality 78, far mountains of Mirage Coast | CC0 1.0 |
+| `public/textures/hill_rock_nor_gl.jpg` | [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02) by Rob Tuytel, Poly Haven | 512 px OpenGL normal map, JPEG quality 78 | CC0 1.0 |
+| `public/textures/road_shoulder_diff.jpg` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, Poly Haven | 1K, JPEG quality 78, roadside of Mirage Coast | CC0 1.0 |
+| `public/textures/road_shoulder_nor_gl.jpg` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, Poly Haven | 1K OpenGL normal map, JPEG quality 78 | CC0 1.0 |
+| `public/textures/road_shoulder_rough.jpg` | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, Poly Haven | 512 px roughness map, JPEG quality 78 | CC0 1.0 |
+| `public/textures/rock_diff.jpg` | [Rock Face](https://polyhaven.com/a/rock_face), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
+| `public/textures/rock_nor_gl.jpg` | [Rock Face](https://polyhaven.com/a/rock_face), Poly Haven | Re-encoded as JPEG quality 90 | CC0 1.0 |
+| `public/textures/rock_rough.jpg` | [Rock Face](https://polyhaven.com/a/rock_face), Poly Haven | Re-encoded as JPEG quality 85 | CC0 1.0 |
+| `public/textures/sidewalk_diff.jpg` | [Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03), Matterfield and Rob Tuytel for Poly Haven | 1024 px sRGB albedo, neutral colour balance, resampled and JPEG compressed | CC0 1.0 |
+| `public/textures/sidewalk_nor_gl.jpg` | [Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03), Matterfield and Rob Tuytel for Poly Haven | 512 px OpenGL tangent normal, resampled and JPEG compressed | CC0 1.0 |
+| `public/textures/sidewalk_rough.jpg` | [Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03), Matterfield and Rob Tuytel for Poly Haven | 512 px linear roughness, resampled and JPEG compressed | CC0 1.0 |
+| `public/textures/stucco_diff.jpg` | [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel, Poly Haven | Resized to 512 px | CC0 1.0 |
+| `public/textures/stucco_nor_gl.jpg` | [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel, Poly Haven | Resized to 512 px | CC0 1.0 |
+| `public/textures/stucco_rough.jpg` | [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03) by Rob Tuytel, Poly Haven | Resized to 512 px | CC0 1.0 |
 | `src/styles/fonts/barlow-condensed-600.woff2` | [Barlow, Jeremy Tribby](https://github.com/jpt/barlow), Latin WOFF2 from Google Fonts | None | [SIL OFL 1.1](public/fonts/barlow-ofl.txt) |
 | `src/styles/fonts/barlow-condensed-800.woff2` | [Barlow, Jeremy Tribby](https://github.com/jpt/barlow), Latin WOFF2 from Google Fonts | None | [SIL OFL 1.1](public/fonts/barlow-ofl.txt) |
 | `public/favicon.svg` | Drawn for this game |  | CC0 1.0 |
+| `public/share/*.jpg` | Pictures of the game itself, made with `node .github/share.mjs <project folder> <picture folder>` after a build, from a copy of the script in a folder where `npm install playwright` has run |  | Shows the models and textures listed here, under their licenses |

@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCar } from '../car.ts';
-import { buildTrack, DUSK_CIRCUIT, sampleAt } from '../track.ts';
+import { createCar, IDLE_INPUT, moveAlongTrack } from '../car.ts';
+import { MIRAGE_COAST, STATION } from '../mirage/course.ts';
+import { buildTrack, MIDNIGHT_LOOP, sampleAt } from '../track.ts';
 import { createCircuitDrive, raceDrive } from './race.ts';
-import { profile } from './garage.ts';
+import { STOCK_CAR } from './garage.ts';
 import { finishCarStep } from './drive.ts';
 
 test('default wet drive matches Coastline 3a77823 through entry, countersteer, grip recovery and boost', () => {
-  const car = createCar(buildTrack(DUSK_CIRCUIT));
+  const car = createCar(buildTrack(MIDNIGHT_LOOP));
   Object.assign(car, { x: 0, z: 0, yaw: 0, vz: 32 });
   const samples = new Map([
     [127, [2.3754877391, -0.310635562, 34.776497024, true]],
@@ -21,7 +22,7 @@ test('default wet drive matches Coastline 3a77823 through entry, countersteer, g
   for (let i = 0; i < 720; i++) {
     const input = replay(i);
     const drive = raceDrive(car, input, dt, 1, false);
-    finishCarStep(car, input, false, drive, dt, true, profile.tune);
+    finishCarStep(car, input, false, drive, dt, true, STOCK_CAR.tune);
     const sample = samples.get(i);
     if (!sample) continue;
     for (const [k, value] of [car.yawRate, car.slip, car.forwardSpeed].entries()) {
@@ -40,7 +41,7 @@ function replay(i: number) {
 }
 
 test('720 default wet asphalt ticks match Coastline 3a77823 Rapier supercar replay without barriers', async () => {
-  const track = { ...buildTrack(DUSK_CIRCUIT), halfWidth: 1000, wallOffset: 1100 };
+  const track = { ...buildTrack(MIDNIGHT_LOOP), halfWidth: 1000, wallOffset: 1100 };
   const car = createCar(track);
   Object.assign(car, { x: 0, z: 0, yaw: 0, vz: 32 });
   const physics = await createCircuitDrive(track);
@@ -58,7 +59,7 @@ test('720 default wet asphalt ticks match Coastline 3a77823 Rapier supercar repl
   }
 });
 
-const pad = { ...buildTrack(DUSK_CIRCUIT), halfWidth: 1000, wallOffset: 1100 };
+const pad = { ...buildTrack(MIDNIGHT_LOOP), halfWidth: 1000, wallOffset: 1100 };
 
 const coastlineRuns = [
   ['launch', 0, 1, 1, '331c882b78ac7e8a4cefc2a2fcb6929ae2247e06ed8ea25f3a7bb2e94510229f'],
@@ -102,7 +103,7 @@ for (const [entry, speed, wet, direction, expected] of coastlineRuns) {
 }
 
 test('wheel heights distinguish the kerb crown from the inside asphalt in both directions', async () => {
-  const track = buildTrack(DUSK_CIRCUIT);
+  const track = buildTrack(MIDNIGHT_LOOP);
   const physics = await createCircuitDrive(track);
   const start = track.samples[80];
   assert.ok(start);
@@ -120,7 +121,7 @@ test('wheel heights distinguish the kerb crown from the inside asphalt in both d
 });
 
 test('a wet lap with steering, throttle and braking keeps the car on the pavement', async () => {
-  const track = buildTrack(DUSK_CIRCUIT);
+  const track = buildTrack(MIDNIGHT_LOOP);
   const car = createCar(track);
   const physics = await createCircuitDrive(track);
   const finish = car.distance + track.length;
@@ -147,5 +148,30 @@ test('a wet lap with steering, throttle and braking keeps the car on the pavemen
     assert.ok(car.distance>=finish && drifting>120);
   } finally {
     physics.dispose();
+  }
+});
+
+test('a car that meets the rail in flight keeps the pull back to the middle of the road', async () => {
+  const track = buildTrack(MIRAGE_COAST), car = createCar(track), drive = await createCircuitDrive(track);
+  try {
+    moveAlongTrack(car, track, STATION.rampTo - 4);
+    const start = sampleAt(track, car.trackIndex);
+    car.x += start.nx * 2.2;
+    car.z += start.nz * 2.2;
+    car.vx = start.tx * 50 + start.nx * 3;
+    car.vz = start.tz * 50 + start.nz * 3;
+    car.speed = car.forwardSpeed = 50;
+    drive.reset(car);
+    let outward = 0, met = false;
+    for (let i = 0; i < 60 && !met; i++) {
+      drive.step(car, { ...IDLE_INPUT, throttle: 1 }, track, 1 / 120, 0);
+      const at = sampleAt(track, car.trackIndex);
+      met = !drive.ride.grounded && drive.ride.guided > 0;
+      if (!met) outward = car.vx * at.nx + car.vz * at.nz;
+    }
+    assert.ok(met);
+    assert.ok(outward > 1 && drive.ride.guided < outward - 0.05, `${outward} to ${drive.ride.guided}`);
+  } finally {
+    drive.dispose();
   }
 });

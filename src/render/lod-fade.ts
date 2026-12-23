@@ -12,11 +12,6 @@ export const LOD_CLASS_ATTRIBUTE = 'lodClass';
 
 export type LodSide = 'near' | 'far';
 
-export interface LodFadeRange {
-  readonly start: number;
-  readonly end: number;
-}
-
 export interface LodShader {
   uniforms: Record<string, THREE.IUniform>;
   vertexShader: string;
@@ -41,26 +36,6 @@ export interface LodFade extends LodUniforms {
   follow(x: number, z: number): void;
   setEnds(primary: number, secondary?: number): void;
   apply(material: THREE.Material, side: LodSide, classified?: boolean): THREE.Material;
-}
-
-export function lodNearWeight(distance: number, range: LodFadeRange): number {
-  if (range.end <= range.start) return distance < range.start ? 1 : 0;
-  const t = Math.min(1, Math.max(0, (distance - range.start) / (range.end - range.start)));
-  return 1 - t * t * (3 - 2 * t);
-}
-
-export function lodNoise(x: number, y: number): number {
-  const inner = x * LOD_FADE.noiseStep[0] + y * LOD_FADE.noiseStep[1];
-  const scaled = LOD_FADE.noiseScale * (inner - Math.floor(inner));
-  return scaled - Math.floor(scaled);
-}
-
-export function lodKeeps(side: LodSide, weight: number, noise: number): boolean {
-  return side === 'near' ? noise < weight : noise >= weight;
-}
-
-export function lodNeeds(side: LodSide, distance: number, range: LodFadeRange): boolean {
-  return side === 'near' ? distance < range.end : distance >= range.start;
 }
 
 const glslFloat = (value: number): string => (Number.isInteger(value) ? value.toFixed(1) : String(value));

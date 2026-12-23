@@ -7,7 +7,12 @@ export const SURFACES = {
   scanDeadlineMs: 6000,
 } as const;
 
-export type SurfaceName = 'asphalt' | 'beach_sand' | 'concrete' | 'gravel' | 'grass' | 'bark' | 'tiles' | 'rock' | 'guardrail' | 'facade' | 'stucco' | 'brick' | 'sidewalk' | 'kerb' | 'hill_grass' | 'hill_rock' | 'road_shoulder' | 'guardrail_post' | 'worn_asphalt';
+export const SCANNED_SURFACES = ['asphalt', 'brick', 'concrete', 'hill_grass', 'road_shoulder', 'rock', 'sidewalk', 'stucco'] as const;
+export const MATTE_SURFACES = ['bark', 'grass', 'hill_rock'] as const;
+export type ScannedSurface = (typeof SCANNED_SURFACES)[number];
+export type MatteSurface = (typeof MATTE_SURFACES)[number];
+
+type SurfaceChannel = 'diff' | 'nor_gl' | 'rough';
 
 export interface SurfaceMaps {
   readonly map: THREE.Texture;
@@ -15,7 +20,7 @@ export interface SurfaceMaps {
   readonly roughnessMap: THREE.Texture;
 }
 
-export const surfaceUrl = (name: SurfaceName, kind: 'diff' | 'nor_gl' | 'rough'): string => `${SURFACES.directory}/${name}_${kind}.jpg`;
+export const surfaceUrl = (name: ScannedSurface | MatteSurface | 'facade', kind: SurfaceChannel): string => `${SURFACES.directory}/${name}_${kind}.jpg`;
 
 const loader = new THREE.TextureLoader();
 const compressedScans = new Map<string, THREE.CompressedTexture>();
@@ -90,7 +95,7 @@ export function tiledTexture(url: string, colour: boolean, repeatU: number, repe
   return texture;
 }
 
-export function surfaceMaps(name: SurfaceName, repeatU: number = 1, repeatV: number = repeatU): SurfaceMaps {
+export function surfaceMaps(name: ScannedSurface, repeatU: number = 1, repeatV: number = repeatU): SurfaceMaps {
   return {
     map: tiledTexture(surfaceUrl(name, 'diff'), true, repeatU, repeatV),
     normalMap: tiledTexture(surfaceUrl(name, 'nor_gl'), false, repeatU, repeatV),

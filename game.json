@@ -2,5 +2,9 @@
   "name": "Rainline",
   "tagline": "Night drift racing in the rain",
   "paint": "#d8dde3",
-  "rain": true
+  "rain": true,
+  "track": "city",
+  "sky": "night",
+  "speed": 1,
+  "nitro": 1
 }

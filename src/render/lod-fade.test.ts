@@ -1,56 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { createLodFade, LOD_FADE, lodGlide, lodKeeps, lodNearWeight, lodNeeds, lodNoise, patchLodShader, type LodShader } from './lod-fade.ts';
-
-const RANGE = { start: 100, end: 130 };
-
-test('the near weight runs smoothly from one inside the band to zero beyond it', () => {
-  assert.equal(lodNearWeight(40, RANGE), 1);
-  assert.equal(lodNearWeight(100, RANGE), 1);
-  assert.equal(lodNearWeight(115, RANGE), 0.5);
-  assert.equal(lodNearWeight(130, RANGE), 0);
-  assert.equal(lodNearWeight(400, RANGE), 0);
-  let previous = 1;
-  for (let d = 100; d <= 130; d += 0.5) {
-    const weight = lodNearWeight(d, RANGE);
-    assert.ok(weight <= previous);
-    assert.ok(previous - weight < 0.04);
-    previous = weight;
-  }
-});
-
-test('a zero-width band switches at its start', () => {
-  assert.equal(lodNearWeight(99, { start: 100, end: 100 }), 1);
-  assert.equal(lodNearWeight(100, { start: 100, end: 100 }), 0);
-});
-
-test('every pixel is drawn by exactly one side at every weight', () => {
-  for (let weight = 0; weight <= 1; weight += 0.125) {
-    for (let x = 0; x < 16; x += 1) {
-      for (let y = 0; y < 16; y += 1) {
-        const noise = lodNoise(x, y);
-        assert.notEqual(lodKeeps('near', weight, noise), lodKeeps('far', weight, noise));
-      }
-    }
-  }
-});
-
-test('the dither covers pixels in proportion to the weight', () => {
-  const size = 64;
-  for (const weight of [0.25, 0.5, 0.75]) {
-    let kept = 0;
-    for (let x = 0; x < size; x += 1) for (let y = 0; y < size; y += 1) if (lodKeeps('near', weight, lodNoise(x, y))) kept += 1;
-    assert.ok(Math.abs(kept / (size * size) - weight) < 0.03, `weight ${weight} kept ${kept / (size * size)}`);
-  }
-});
-
-test('both sides are uploaded across the whole band', () => {
-  assert.ok(lodNeeds('near', 99, RANGE) && !lodNeeds('far', 99, RANGE));
-  assert.ok(lodNeeds('near', 100, RANGE) && lodNeeds('far', 100, RANGE));
-  assert.ok(lodNeeds('near', 129.9, RANGE) && lodNeeds('far', 129.9, RANGE));
-  assert.ok(!lodNeeds('near', 130, RANGE) && lodNeeds('far', 130, RANGE));
-});
+import { createLodFade, LOD_FADE, lodGlide, patchLodShader, type LodShader } from './lod-fade.ts';
 
 test('the shader patch adds the weight and the matching discard', () => {
   const fade = createLodFade(30, 130);
