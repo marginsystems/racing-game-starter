@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { copyFile, link, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { promisify } from 'node:util';
 import { applySettings, PICTURE_COLOURS, PICTURE_PLACES, pictureFor } from '../settings.mjs';
 
 const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -60,4 +64,57 @@ test('there is a small picture for every colour and place', async () => {
   const wanted = PICTURE_PLACES.flatMap((place) => Object.keys(PICTURE_COLOURS).map((colour) => `${place}-${colour}.jpg`));
   assert.deepEqual((await readdir(folder)).sort(), wanted.sort());
   for (const name of wanted) assert.ok((await stat(new URL(name, folder))).size < 200_000, name);
+});
+
+async function packedGame(work: (game: { folder: string; run: () => Promise<unknown>; edit: (file: string) => Promise<void>; renewed: () => Promise<boolean[]> }) => Promise<void>) {
+  const folder = await mkdtemp(join(tmpdir(), 'packed-game-'));
+  const packed = new Date('2026-01-01T00:00:00Z');
+  try {
+    for (const name of ['src', 'public', 'dist', 'dist/assets', 'node_modules']) await mkdir(join(folder, name));
+    await copyFile(new URL('../settings.mjs', import.meta.url), join(folder, 'settings.mjs'));
+    await writeFile(join(folder, 'package.json'), '{}');
+    await writeFile(join(folder, 'src/main.ts'), 'export {};');
+    await writeFile(join(folder, 'public/car.glb'), 'car');
+    await writeFile(join(folder, 'dist/index.html'), page);
+    await writeFile(join(folder, 'dist/assets/main.js'), 'main');
+    await link(join(folder, 'public/car.glb'), join(folder, 'dist/car.glb'));
+    for (const name of ['src/main.ts', 'public/car.glb', 'dist/index.html', 'dist/assets/main.js', 'dist/assets', 'package.json', 'settings.mjs', 'src', 'public', 'dist']) await utimes(join(folder, name), packed, packed);
+    await writeFile(join(folder, 'node_modules/.package-lock.json'), '{}');
+    await writeFile(join(folder, 'game.json'), JSON.stringify(settings));
+    await work({
+      folder,
+      run: () => promisify(execFile)(process.execPath, [join(folder, 'settings.mjs')]),
+      edit: (file) => writeFile(join(folder, file), 'changed'),
+      renewed: async () => {
+        const changed = (await stat(join(folder, 'game.json'))).mtimeMs;
+        return Promise.all(['index.html', 'assets/main.js', 'car.glb'].map(async (name) => (await stat(join(folder, 'dist', name))).mtimeMs > changed));
+      },
+    });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+test('new settings alone leave the whole build newer than they are, also the second time', async () => {
+  await packedGame(async ({ folder, run, renewed }) => {
+    for (const name of ['Neon Drift', 'Harbour Run']) {
+      await writeFile(join(folder, 'game.json'), JSON.stringify({ ...settings, name }));
+      await run();
+      assert.deepEqual(await renewed(), [true, true, true], name);
+      const { mtimeMs, ctimeMs } = await stat(join(folder, 'dist/index.html'));
+      assert.ok(mtimeMs < ctimeMs, 'the build is dated before the look at the sources, so a file saved meanwhile is newer');
+      assert.equal(read(await readFile(join(folder, 'dist/index.html'), 'utf8')).name, name);
+    }
+  });
+});
+
+test('a source changed since the build keeps the build old, and the page still takes the settings', async () => {
+  for (const file of ['src/main.ts', 'src/new.ts', 'package.json']) {
+    await packedGame(async ({ folder, run, edit, renewed }) => {
+      await edit(file);
+      await run();
+      assert.deepEqual(await renewed(), [true, false, false], file);
+      assert.equal(read(await readFile(join(folder, 'dist/index.html'), 'utf8')).name, settings.name);
+    });
+  }
 });

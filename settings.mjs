@@ -1,4 +1,5 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { lstat, readdir, readFile, utimes, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -47,9 +48,28 @@ export function applySettings(page, settings) {
   }, page);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const page = new URL('./dist/index.html', import.meta.url);
-  const settings = JSON.parse(await readFile(new URL('./game.json', import.meta.url), 'utf8'));
-  await writeFile(page, applySettings(await readFile(page, 'utf8'), settings));
+const NOT_A_SOURCE = new Set(['dist', 'node_modules', '.git', '.scratch', 'game.json']);
+
+async function timesIn(folder, skipped = new Set()) {
+  const entries = (await readdir(folder, { withFileTypes: true })).filter(({ name }) => !skipped.has(name));
+  const found = await Promise.all(entries.map(async (entry) => {
+    const path = join(folder, entry.name);
+    const own = { path, folder: entry.isDirectory(), time: (await lstat(path)).mtimeMs };
+    return own.folder ? [own, ...(await timesIn(path))] : [own];
+  }));
+  return found.flat();
+}
+
+async function writeSettings(project) {
+  const beforeLooking = new Date();
+  const page = join(project, 'dist', 'index.html');
+  const settings = JSON.parse(await readFile(join(project, 'game.json'), 'utf8'));
+  const [html, sources, built] = await Promise.all([readFile(page, 'utf8'), timesIn(project, NOT_A_SOURCE), timesIn(join(project, 'dist'))]);
+  const files = built.filter((entry) => !entry.folder);
+  const oldest = Math.min(...files.map(({ time }) => time));
+  await writeFile(page, applySettings(html, settings));
+  if (sources.every(({ time }) => time <= oldest)) await Promise.all(files.map(({ path }) => utimes(path, beforeLooking, beforeLooking)));
   console.log(`dist/index.html is now "${settings.name}"`);
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await writeSettings(dirname(fileURLToPath(import.meta.url)));
