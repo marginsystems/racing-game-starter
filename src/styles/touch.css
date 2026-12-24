@@ -25,6 +25,7 @@
   :root { --small-size: 15px; --large-size: 26px; --dial: 112px; --map: 84px; }
   .hud { --pedal: min(82px, 21vw, 20vh); }
   .touch { display: block; }
+  .quick { display: none; }
   .touch-button.big { width: var(--pedal); height: var(--pedal); }
   .touch-cluster.steer { left: var(--side); bottom: var(--floor); }
   .touch-cluster.drive { right: var(--side); bottom: var(--floor); }

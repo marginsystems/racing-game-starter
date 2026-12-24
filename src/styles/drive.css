@@ -1,8 +1,20 @@
 .corner { position: absolute; display: flex; flex-direction: column; text-shadow: var(--legible); }
 .top-left { top: max(var(--ceiling), var(--edge)); left: var(--edge); align-items: flex-start; }
-.top-right { top: max(var(--ceiling), var(--edge)); right: var(--edge); align-items: flex-end; }
+.top-right { top: calc(max(var(--ceiling), var(--edge)) + 38px); right: var(--edge); align-items: flex-end; }
 .bottom-left { bottom: var(--floor); left: var(--edge); align-items: flex-start; gap: 14px; }
 .bottom-right { bottom: var(--floor); right: var(--edge); align-items: flex-end; gap: 8px; }
+
+.quick { position: absolute; top: max(var(--ceiling), var(--edge)); right: var(--edge); display: flex; gap: 6px; }
+.quick .icon-button {
+  background: var(--glass);
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -10px;
+  transition: opacity var(--fade), translate var(--move), transform var(--move), background-color var(--fade), visibility var(--fade);
+}
+.hud:not([data-loading='on']):not([data-panel]):not([data-mode='leaving']) .quick-mute,
+.hud:not([data-panel]):is([data-mode='racing'], [data-mode='countdown']) .quick-pause { opacity: 1; visibility: visible; translate: none; pointer-events: auto; }
+.quick .icon-button:focus-visible { background: var(--glass-on); }
 
 .readout, .drive-block, .course-map, .radio {
   opacity: 0;
@@ -72,10 +84,13 @@
   text-align: center;
   text-shadow: var(--legible);
 }
-.drift, .wrong-way { grid-area: 1 / 1; }
+.drift, .wrong-way, .drive-keys { grid-area: 1 / 1; }
 .drift { display: flex; align-items: baseline; gap: 10px; }
 .drift, .wrong-way { opacity: 0; visibility: hidden; transform: translateY(-14px) scale(0.92); transition: opacity var(--fade), transform var(--move), visibility var(--fade); }
 .drift.on, .wrong-way.on { opacity: 1; visibility: visible; transform: none; }
+.drive-keys { align-self: start; gap: 14px; color: var(--ink); opacity: 0; visibility: hidden; transform: translateY(-10px); transition: opacity var(--quick), transform var(--quick), visibility var(--quick); }
+.hud:is([data-mode='racing'], [data-mode='countdown']) .drive-keys.on { opacity: 1; visibility: visible; transform: none; transition: opacity var(--fade), transform var(--move); }
+.drive-keys .key-chip { background: var(--glass-on); }
 .drift-points { font: 800 calc(var(--dial) * 0.36)/0.8 var(--face); }
 .drift-times { font: var(--large); }
 .wrong-way { font: var(--large); }
@@ -89,4 +104,12 @@
   justify-items: center;
   font: 800 clamp(120px, 30vmin, 280px)/0.8 var(--face);
   text-shadow: var(--legible);
+}
+
+@media (max-width: 520px) {
+  .callouts { top: calc(max(var(--ceiling), var(--edge)) + 118px); }
+}
+
+@media (hover: hover) {
+  .quick .icon-button:not(:disabled):hover { background: var(--glass-on); }
 }

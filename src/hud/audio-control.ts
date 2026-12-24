@@ -38,6 +38,10 @@ export interface AudioControl {
   toggleMute(): AudioSetting;
 }
 
+export const silenced = ({ volume, muted }: AudioSetting): boolean => muted || volume === 0;
+
+export const muteLabel = (setting: AudioSetting, locked: boolean): string => (locked ? 'Sound disabled for this session' : silenced(setting) ? 'Unmute' : 'Mute');
+
 function readStored(storage: Storage | null): AudioSetting {
   try {
     return parseAudioSetting(storage?.getItem(AUDIO_STORAGE_KEY) ?? null);
@@ -63,8 +67,8 @@ export function createAudioControl(storage: Storage | null): AudioControl {
   element.append(button, slider, level);
 
   function show(): void {
-    element.classList.toggle('muted', setting.muted || setting.volume === 0);
-    button.setAttribute('aria-label', silent ? 'Sound disabled for this session' : setting.muted || setting.volume === 0 ? 'Unmute' : 'Mute');
+    element.classList.toggle('muted', silenced(setting));
+    button.setAttribute('aria-label', muteLabel(setting, silent));
     slider.value = String(Math.round(setting.volume * 100));
     slider.style.setProperty('--level', String(setting.volume));
     level.textContent = String(Math.round(setting.volume * 100));
@@ -94,7 +98,7 @@ export function createAudioControl(storage: Storage | null): AudioControl {
   }
 
   function toggleMute(): AudioSetting {
-    if (setting.muted || setting.volume === 0) return commit({ volume: setting.volume === 0 ? DEFAULT_AUDIO.volume : setting.volume, muted: false });
+    if (silenced(setting)) return commit({ volume: setting.volume === 0 ? DEFAULT_AUDIO.volume : setting.volume, muted: false });
     return commit({ volume: setting.volume, muted: true });
   }
 

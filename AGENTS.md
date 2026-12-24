@@ -41,7 +41,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
   - `track.ts`: Midnight Loop, and what every course is made of. `mirage/`: Mirage Coast, its hills, its jump and its day.
   - `race.ts`: laps and lap times. `drift-score.ts`: drift points and combos (`DRIFT_SCORE`).
 - `src/main.ts`: starts the game and runs each frame. `src/race-scene.ts` loads the courses, the car and the cockpit.
-- `src/input.ts`: keyboard and gamepad. `src/hud/touch-controls.ts`: the phone buttons.
+- `src/input.ts`: keyboard and gamepad. `src/hud/touch-controls.ts`: the phone buttons. `src/hud/quick-buttons.ts`: mute and pause at the top right on every other screen. The keys shown in the menu and at the start of a race are in `src/hud/controls-list.ts`.
 - `src/hud/hud.ts`: everything on screen. `lobby.ts` is the menu, `speed-cluster.ts` the dial, `race-readout.ts` the times, `settings-panel.ts` the settings. The styles are in `src/styles/`: `tokens.css` (colours and sizes), `menu.css`, `hud.css` and `drive.css`, `touch.css`. Keep everything at the bottom above `--floor`: a Mergestorm preview puts a 32 pixel bar over the bottom of the page. On phones, place everything at the top from `--ceiling`, which stays below the notch.
 - `src/world/car-model.ts`: the car, its paints and lights. `src/world/cockpit.ts`: the dials and mirrors inside. `src/world/skyline.ts`, `scenery.ts`, `trees.ts`: the city.
 - `src/camera/chase-camera.ts`: the cameras. `menu-view.ts` keeps the car clear of the menu on every screen, and `cabin-view.ts` is the driver's seat. `src/fx/`: rain, smoke, skid marks, sparks. `src/audio/`: sounds and the radio.

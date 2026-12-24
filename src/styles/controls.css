@@ -101,8 +101,8 @@
 .volume-level { text-align: right; }
 .mute .wave, .mute .slash { transition: opacity var(--quick), transform var(--move); }
 .mute .slash { opacity: 0; transform: translateX(3px); }
-.audio.muted .wave { opacity: 0; transform: translateX(-3px); }
-.audio.muted .slash { opacity: 1; transform: none; }
+.muted .wave { opacity: 0; transform: translateX(-3px); }
+.muted .slash { opacity: 1; transform: none; }
 .volume, .volume-level { transition: opacity var(--fade); }
 .audio.muted :is(.volume, .volume-level) { opacity: 0.5; }
 

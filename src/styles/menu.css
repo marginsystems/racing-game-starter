@@ -99,7 +99,7 @@
 .paint-swatch:focus-visible { background: var(--fill-focus); }
 
 .menu-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 16px; }
-.keys { display: flex; justify-content: space-between; color: var(--dim); }
+.keys { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; color: var(--dim); }
 .menu .keys { margin-top: 16px; }
 .keys li { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -135,7 +135,6 @@
 
 @media (max-width: 760px), (pointer: coarse) {
   .menu, .cover-words { --beside: max(18px, env(safe-area-inset-left) + 10px); --below: var(--floor); width: min(356px, calc(100vw - 36px)); }
-  .menu .keys { display: none; }
 }
 
 @media (max-aspect-ratio: 1 / 1) {
@@ -160,6 +159,10 @@
   }
 }
 
+@media (pointer: coarse) {
+  .menu .keys { display: none; }
+}
+
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 520px) {
   .settings-head { grid-template-columns: 30px 1fr; }
   .settings-head .segmented { display: none; }
@@ -173,5 +176,5 @@
   .hud .title[data-long] { --title: 42px; }
   .tagline, .menu-detail { margin-top: 8px; }
   .tracks { margin-top: 12px; }
-  .paints, .menu-actions { margin-top: 10px; }
+  .paints, .menu-actions, .menu .keys { margin-top: 10px; }
 }

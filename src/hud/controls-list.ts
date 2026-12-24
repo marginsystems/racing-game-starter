@@ -7,7 +7,9 @@ export interface ControlLine {
 
 const line = (action: string, ...keys: readonly string[]): ControlLine => ({ keys, action });
 
-export const LOBBY_HINTS: readonly ControlLine[] = [line('Drive', 'WASD'), line('Drift', 'Space'), line('Nitro', 'Shift'), line('Pause', 'Esc')];
+export const RACE_HINTS: readonly ControlLine[] = [line('Drive', 'WASD'), line('Drift', 'Space'), line('Nitro', 'Shift')];
+
+export const LOBBY_HINTS: readonly ControlLine[] = [...RACE_HINTS, line('Mute', 'M'), line('Camera', 'V'), line('Pause', 'Esc')];
 
 const DRIVING: readonly ControlLine[] = [
   line('Throttle', 'W', '↑'), line('Brake, reverse', 'S', '↓'), line('Steer', 'A', 'D', '←', '→'), line('Handbrake', 'Space'), line('Nitro', 'Shift'),

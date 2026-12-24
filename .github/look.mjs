@@ -73,6 +73,12 @@ function layoutProblems({ above, below }) {
   return [...new Set(found)];
 }
 
+function controlProblems([touch, race]) {
+  const shown = (selector) => [...document.querySelectorAll(selector)].some((part) => part.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  const wanted = { ".quick-mute": !touch, ".quick-pause": !touch && race, ".lobby .keys": !touch && !race, ".touch-button": touch && race };
+  return Object.entries(wanted).flatMap(([selector, there]) => (shown(selector) === there ? [] : [`${selector} is ${there ? "missing" : "shown"}`]));
+}
+
 for (const { name, notch = noNotch, ...screen } of screens) {
   for (const [scene, query] of Object.entries({ ...scenes, ...(tour && tourScreens.includes(name) ? tourScenes : {}) })) {
     const browser = await chromium.launch();
@@ -99,6 +105,7 @@ for (const { name, notch = noNotch, ...screen } of screens) {
     const seconds = (Date.now() - started) / 1000;
     writeFileSync(`${pictures}/${look}-${name}-${scene}.png`, picture);
     found.push(...await page.evaluate(layoutProblems, glyphs));
+    if (!loading) found.push(...await page.evaluate(controlProblems, [screen.hasTouch === true, scene !== "menu"]));
     if (loading && !(await page.evaluate(() => document.querySelector(".cover-words")?.checkVisibility({ opacityProperty: true })))) found.push("the first screen has no name");
     if (menuLimit && seconds > Number(menuLimit)) found.push(`took ${seconds.toFixed(1)}s, more than ${menuLimit}s`);
     console.log(`${look} ${name} ${scene} ${seconds.toFixed(1)}s: ${found.join("; ") || "nothing wrong"}`);

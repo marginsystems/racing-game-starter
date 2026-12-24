@@ -24,6 +24,7 @@ import { createPlayerExhaust, tyreSmokeDemand, VAPOUR, VAPOUR_TILE } from './fx/
 import { finishBoot, sceneRevealer } from './hud/boot-flow.ts';
 import { createCover, PICTURE_STORAGE_KEY } from './hud/cover.ts';
 import { createHud, type GameMode } from './hud/hud.ts';
+import { createQuickButtons } from './hud/quick-buttons.ts';
 import { clockText } from './hud/race-readout.ts';
 import { nextQualityChoice, qualityLabel, type QualityChoice } from './hud/quality-control.ts';
 import { createTouchControls } from './hud/touch-controls.ts';
@@ -92,7 +93,7 @@ async function boot(): Promise<void> {
   const hud = createHud(hudRoot, { course: first.id, courses: VENUES, paints: CAR_PAINTS, paint: selectedPaint });
   const stage = createStage(element('#game', HTMLCanvasElement));
   const controls = createControls(window);
-  hudRoot.append(createTouchControls(controls));
+  hudRoot.append(createTouchControls(controls), createQuickButtons(controls, hud, soundLocked(window.location.search)));
   const audio = createAudio();
   const smoke = new Particles({ capacity: 900, map: smokeTexture(), atlasColumns: VAPOUR.tileColumns, additive: false, gravity: -0.9, drag: 1.2 });
   const playerExhaust = createPlayerExhaust((puff) => smoke.spawn(puff));

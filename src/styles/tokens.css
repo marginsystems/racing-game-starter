@@ -25,6 +25,7 @@
   --fill-on: rgba(255, 255, 255, 0.26);
   --fill-focus: rgba(255, 255, 255, 0.42);
   --glass: rgba(66, 72, 78, 0.48);
+  --glass-on: rgba(112, 119, 126, 0.62);
   --sheet: rgba(14, 16, 18, 0.82);
   --radius: 5px;
   --face: 'Barlow Condensed', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;

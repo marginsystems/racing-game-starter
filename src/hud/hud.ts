@@ -8,6 +8,7 @@ import type { AudioSetting } from './audio-control.ts';
 import { createCallouts, type DriftView, type ToastTone } from './callouts.ts';
 import { courseShape, createCourseMap, type CourseShape } from './course-map.ts';
 import { make } from './dom.ts';
+import { createDriveKeys } from './drive-keys.ts';
 import { createFrameRate } from './frame-rate.ts';
 import { createLobby } from './lobby.ts';
 import type { PaintOption } from './paint-picker.ts';
@@ -114,7 +115,8 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
   const settings = createSettingsPanel({ storage: localStorageOrNull(), tiers: QUALITY_TIERS.map((tier) => tier.name) });
   const cluster = createSpeedCluster(touch), map = createCourseMap(), lap = createLapReadout(), score = createScoreReadout();
   const callouts = createCallouts(touch), radio = createRadioToast(), frameRate = createFrameRate(settings.frameRate);
-  const swipe = make('div', 'venue-swipe');
+  const swipe = make('div', 'venue-swipe'), driveKeys = touch ? null : createDriveKeys();
+  if (driveKeys) callouts.element.append(driveKeys.element);
   map.setCourse(courseOf(first));
   settings.onFrameRate((on) => frameRate.show(on));
   root.append(
@@ -218,6 +220,7 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
       cluster.sweep(view, dt);
       map.update(view.courseShare ?? 0, dt, view.lap > 0);
       score.roll(view, dt);
+      driveKeys?.step(view, dt);
       textDue -= dt;
       if (textDue > 0) return;
       textDue = HUD.textSeconds;
