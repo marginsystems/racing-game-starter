@@ -17,9 +17,17 @@ export const SHUTTER = {
   velocitySamples: 40,
   nearSearch: 5,
   nearMetres: 4.5,
-  carHalfExtents: [1.12, 0.84, 2.34],
-  carCentreY: 0.94,
 } as const;
+
+export interface CarBox {
+  readonly centre: readonly [number, number, number];
+  readonly half: readonly [number, number, number];
+}
+
+export const CAR_BOXES: Readonly<Record<'body' | 'mirrors', CarBox>> = {
+  body: { centre: [0, 0.94, 0], half: [1.12, 0.84, 2.34] },
+  mirrors: { centre: [0, 0.83, 0.81], half: [1.4, 0.21, 0.31] },
+};
 
 export class CameraShutter {
   readonly previousClipFromClip = new THREE.Matrix4();

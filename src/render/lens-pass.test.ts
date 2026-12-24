@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LuminosityHighPassShader } from 'three/examples/jsm/shaders/LuminosityHighPassShader.js';
+import { CAR_BOXES } from './camera-shutter.ts';
 import { QUALITY_TIERS } from './quality.ts';
 import { BLOOM_CEILING, BLOOM_CEILING_LEAST, bloomCeilingOf, EDGE_BLUR, edgeBlur, barrelStrength, BLOOM_FINITE_GUARD, BLOOM_TEXEL_READ, createLensShader, finiteChannel, finiteRgb, guardedHighPass, HDR_CEILING, LENS_DROPS, LENS_SPEED_LINES, SPEED_LINES, speedLineStrength } from './lens-pass.ts';
 import { speedLines } from './quality/speed-lines.ts';
@@ -79,6 +80,15 @@ test('edge blur builds with speed, jumps with nitro and stays off when standing 
 test('edge blur leaves the player car sharp with and without scene depth', () => {
   const shader = createLensShader().fragmentShader;
   assert.ok(shader.includes('edge > 0.0) && !(uShutter > 0.0 ? insideVehicle(source, depth) : vehicleOnRay(source))'));
+});
+
+test('both blurs leave out every box of the car, the mirrors as well as the body', () => {
+  const shader = createLensShader().fragmentShader;
+  const inside = shader.slice(shader.indexOf('bool insideVehicle('), shader.indexOf('bool rayMeets(')), onRay = shader.slice(shader.indexOf('bool vehicleOnRay('), shader.indexOf('vec2 shutterTrail('));
+  for (const { centre, half } of Object.values(CAR_BOXES)) {
+    assert.ok(inside.includes(`all(lessThan(abs(at - vec3(${centre.join(', ')})), vec3(${half.join(', ')})))`));
+    assert.ok(onRay.includes(`rayMeets(from, ray, vec3(${centre.join(', ')}), vec3(${half.join(', ')}))`));
+  }
 });
 
 test('a course can lower how bright a pixel may be before it blooms', () => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { smoothstep } from '../../sim/math.ts';
-import { CameraShutter, SHUTTER } from './camera-shutter.ts';
+import { CameraShutter, CAR_BOXES, SHUTTER, type CarBox } from './camera-shutter.ts';
 import { EXHAUST_HEAT, ExhaustHeat } from './exhaust-heat.ts';
 
 export interface LensShader {
@@ -93,6 +93,8 @@ export function guardedHighPass(fragmentShader: string): string {
   return `uniform float ${BLOOM_CEILING};\n${fragmentShader.replace(BLOOM_TEXEL_READ, `${BLOOM_TEXEL_READ}\n${BLOOM_FINITE_GUARD}\n${BLOOM_LIMIT}`)}`;
 }
 
+const anyCarBox = (test: (centre: string, half: string) => string): string => Object.values(CAR_BOXES).map(({ centre, half }: CarBox) => test(`vec3(${centre.join(', ')})`, `vec3(${half.join(', ')})`)).join(' || ');
+
 export function createLensShader(heat = new ExhaustHeat(), depth: THREE.DepthTexture | null = null, near = 0.3, far = 1600, shutter = new CameraShutter()): LensShader {
   return {
     uniforms: { tDiffuse: { value: null }, [LENS_BLUR]: { value: 0 }, [LENS_SPEED_LINES]: { value: 0 }, [LENS_ABERRATION]: { value: 0 }, [LENS_VIGNETTE]: { value: 0.5 }, [LENS_GRAIN]: { value: GRADE.grain }, [LENS_TIME]: { value: 0 }, [LENS_DROPS]: { value: 0 }, [LENS_DROP_SECONDS]: { value: 0 }, [LENS_ASPECT]: { value: 1 },
@@ -114,19 +116,21 @@ bool insideVehicle(vec2 uv, float depth){
   if(depth >= 1.0) return false;
   vec4 local = uVehicleFromClip * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
   if(local.w <= 0.0) return false;
-  vec3 body = local.xyz / max(local.w, 0.000001) - vec3(0.0, ${SHUTTER.carCentreY}, 0.0);
-  return all(lessThan(abs(body), vec3(${SHUTTER.carHalfExtents.join(', ')})));
+  vec3 at = local.xyz / max(local.w, 0.000001);
+  return ${anyCarBox((centre, half) => `all(lessThan(abs(at - ${centre}), ${half}))`)};
+}
+bool rayMeets(vec3 from, vec3 ray, vec3 centre, vec3 halfExtents){
+  vec3 first = (centre - halfExtents - from) / ray, second = (centre + halfExtents - from) / ray;
+  vec3 enter = min(first, second), leave = max(first, second);
+  return min(min(leave.x, leave.y), leave.z) > max(max(max(enter.x, enter.y), enter.z), 0.0);
 }
 bool vehicleOnRay(vec2 uv){
   vec4 nearClip = uVehicleFromClip * vec4(uv * 2.0 - 1.0, -1.0, 1.0);
   vec4 farClip = uVehicleFromClip * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-  vec3 halfExtents = vec3(${SHUTTER.carHalfExtents.join(', ')});
-  vec3 from = nearClip.xyz / nearClip.w - vec3(0.0, ${SHUTTER.carCentreY}, 0.0);
+  vec3 from = nearClip.xyz / nearClip.w;
   vec3 ray = farClip.xyz / farClip.w - nearClip.xyz / nearClip.w;
   ray = mix(ray, vec3(0.000001), lessThan(abs(ray), vec3(0.000001)));
-  vec3 first = (-halfExtents - from) / ray, second = (halfExtents - from) / ray;
-  vec3 enter = min(first, second), leave = max(first, second);
-  return min(min(leave.x, leave.y), leave.z) > max(max(max(enter.x, enter.y), enter.z), 0.0);
+  return ${anyCarBox((centre, half) => `rayMeets(from, ray, ${centre}, ${half})`)};
 }
 vec2 shutterTrail(vec2 uv, float depth){
   if(depth >= 1.0) return vec2(0.0);
