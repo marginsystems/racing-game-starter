@@ -17,7 +17,7 @@ import { BACKFIRES, BOOST_ENDS, BOOST_STARTS, GEAR_SHIFTS, RADIO_STATICS, TURBO_
 import { CAPTURE, createDriftLap, captureInput, captureModeOf, captureEndMetres, captureStartKmh, captureStartMetres, captureView, cruiseInput, STILL, stillAsked, stillDone } from './capture-mode.ts';
 import { CHASE, ChaseCamera, chaseViewLabel, type ChaseView } from './camera/chase-camera.ts';
 import { Debris } from './fx/debris.ts';
-import { debrisFloor } from './fx/debris-floor.ts';
+import { debrisGround } from './fx/debris-ground.ts';
 import { burst, Particles } from './fx/particles.ts';
 import { createStorm, stepStorm, STORM } from './fx/storm.ts';
 import { createPlayerExhaust, tyreSmokeDemand, VAPOUR, VAPOUR_TILE } from './fx/vehicle-vapour.ts';
@@ -395,7 +395,7 @@ async function boot(): Promise<void> {
     point.set(x, groundHeight() + FX.impactContactHeight, z);
     burst(sparks, point.x, point.y, point.z, Math.round(clamp(impact * 2, 6, 40)), 4 + impact * 0.4, [3.2, 1.6, 0.4]);
     if (impact < FX.debrisFromImpact) return;
-    debris.spawn(point.x, point.y, point.z, -nx, -nz, impact * FX.debrisSpeedShare, Math.round(impact * FX.debrisPerImpactSpeed), active.carVisual.debrisColours, debrisFloor(active.track, car.trackIndex));
+    debris.spawn(point.x, point.y, point.z, -nx, -nz, impact * FX.debrisSpeedShare, Math.round(impact * FX.debrisPerImpactSpeed), active.carVisual.debrisPaint, debrisGround(active.track, car.trackIndex, active.venue.verge));
   }
 
   function simulate(input: CarInput): void {
@@ -550,6 +550,7 @@ async function boot(): Promise<void> {
     active.carVisual.showBody((seen?.body ?? true) && !wreckInView);
     stage.rearView.follow(scenes.cockpit?.root.visible ? active.carVisual.root : null);
     stage.camera.updateMatrixWorld();
+    debris.draw(stage.camera.position);
   }
 
   let lastFrame = performance.now();
@@ -680,7 +681,7 @@ async function boot(): Promise<void> {
     sparks.ground = groundHeight();
     sparks.update(dt);
     flames.update(dt);
-    debris.update(dt);
+    debris.update(dt, { x, z, yaw });
     active.carVisual.setEnvironmentLight(stage.scene.environmentIntensity);
     const daylight = active.sky.lampDay;
     active.carVisual.setDaylight(daylight);

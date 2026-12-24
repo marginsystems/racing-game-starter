@@ -1,187 +1,262 @@
 import * as THREE from 'three';
-import type { FloorAt } from './debris-floor.ts';
+import { damp, lerp, smoothstep } from '../../sim/math.ts';
+import { DAMAGE } from '../world/car-damage.ts';
+import { between, type Random } from '../world/random.ts';
+import { OPEN_GROUND, type Ground, type GroundAt } from './debris-ground.ts';
+import { DEBRIS_KINDS, debrisGeometry, type DebrisKind } from './debris-shapes.ts';
 
 export const DEBRIS = {
-  capacity: 140,
+  capacity: { panel: 40, trim: 40, glass: 60 },
+  order: ['panel', 'glass', 'trim', 'panel', 'glass', 'glass', 'trim'],
+  size: { panel: [0.22, 0.55], trim: [0.25, 0.6], glass: [0.025, 0.07] },
+  narrow: [0.65, 1],
+  finish: { panel: { roughness: 0.34, metalness: 0.3 }, trim: { roughness: 0.62, metalness: 0.1 }, glass: { roughness: 0.08, metalness: 0 } },
+  trimColours: [0x0b0b0e, 0x2a2d33],
+  glassColour: 0xa9bcbc,
   gravity: 18,
   bounce: 0.35,
   scrub: 0.68,
   restSpeed: 0.4,
+  restTilt: 0.02,
+  tipRate: 6,
+  settledSpin: 0.86,
   clearSeconds: 0.45,
   maxAgeSeconds: 16,
   fadeSeconds: 0.8,
   maxPerHit: 14,
-  spread: 0.9,
+  backward: [0.15, 1.1],
+  pace: [0.2, 0.85],
+  lift: 1.5,
+  liftShare: 0.45,
+  spin: 9,
+  startRise: 0.4,
+  startSpread: 0.35,
+  wall: { bounce: 0.25, reach: 0.3, slack: 0.05 },
+  body: { halfWidth: DAMAGE.halfWidth, halfLength: DAMAGE.halfLength, clearance: 0.16 },
+  widestShare: 0.07,
+  widestFrom: 0.3,
 } as const;
 
 const PLAIN_COLOUR = new THREE.Color(0xffffff);
+
+export interface CarPlace {
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+}
 
 interface Piece {
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   rx: number; ry: number; rz: number;
   wx: number; wy: number; wz: number;
-  sx: number; sy: number; sz: number;
+  readonly size: number;
+  readonly narrow: number;
+  readonly colour: THREE.Color;
+  readonly groundAt: GroundAt;
+  ground: Ground;
   age: number;
-  floorAt: FloorAt;
+  above: number;
+  landed: boolean;
   resting: boolean;
-  colour: THREE.Color | null;
 }
 
-export class Debris {
-  readonly object: THREE.InstancedMesh;
-  private readonly pieces: Piece[] = [];
-  private next = 0;
-  private shrink = 1;
-  private clearing = false;
+export function shownSize(size: number, above: number, distance: number): number {
+  return lerp(size, Math.min(size, DEBRIS.widestShare * distance), smoothstep(0, DEBRIS.widestFrom, above));
+}
+
+const flat = (angle: number): number => Math.round(angle / Math.PI) * Math.PI;
+const tiltOf = ({ rx, rz }: Piece): number => Math.min(1, Math.abs(Math.sin(rx)) + Math.abs(Math.sin(rz)));
+
+const pastWall = ({ ground, size }: Piece): number => ground.pastWall + size * DEBRIS.wall.reach;
+
+function push(piece: Piece, nx: number, nz: number, depth: number, bounce: number): void {
+  piece.x += nx * depth;
+  piece.z += nz * depth;
+  const inward = Math.min(0, piece.vx * nx + piece.vz * nz) * (1 + bounce);
+  piece.vx -= nx * inward;
+  piece.vz -= nz * inward;
+  piece.ground = piece.groundAt(piece.x, piece.z);
+}
+
+function meetWall(piece: Piece): void {
+  piece.ground = piece.groundAt(piece.x, piece.z);
+  const past = pastWall(piece);
+  if (past > 0) push(piece, -piece.ground.outX, -piece.ground.outZ, past, DEBRIS.wall.bounce);
+}
+
+function keepOffCar(piece: Piece, car: CarPlace): void {
+  const { halfWidth, halfLength, clearance } = DEBRIS.body;
+  const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw), dx = piece.x - car.x, dz = piece.z - car.z;
+  const side = dx * cos - dz * sin, along = dx * sin + dz * cos;
+  if (Math.abs(side) >= halfWidth || Math.abs(along) >= halfLength) return;
+  if (piece.above < clearance) {
+    piece.vy = Math.min(0, piece.vy);
+    return;
+  }
+  const { outX, outZ } = piece.ground, room = Math.max(0, DEBRIS.wall.slack - pastWall(piece));
+  const [way] = [[cos, -sin, halfWidth - side], [-cos, sin, halfWidth + side], [sin, cos, halfLength - along], [-sin, -cos, halfLength + along]]
+    .map(([nx = 0, nz = 0, depth = 0]) => ({ nx, nz, depth, blocked: (nx * outX + nz * outZ) * depth > room }))
+    .sort((one, other) => Number(one.blocked) - Number(other.blocked) || one.depth - other.depth);
+  if (way) push(piece, way.nx, way.nz, way.depth, 0);
+}
+
+class Pile {
+  readonly mesh: THREE.InstancedMesh;
+  pieces: Piece[] = [];
+  repaint = false;
+  private readonly rise: number;
+  private readonly capacity: number;
   private readonly matrix = new THREE.Matrix4();
   private readonly position = new THREE.Vector3();
   private readonly rotation = new THREE.Quaternion();
   private readonly euler = new THREE.Euler();
   private readonly scale = new THREE.Vector3();
 
-  constructor() {
-    this.object = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.4 }), DEBRIS.capacity);
-    this.object.setColorAt(0, PLAIN_COLOUR);
-    this.object.count = 0;
-    this.object.frustumCulled = false;
-    this.object.castShadow = true;
+  constructor(kind: DebrisKind) {
+    this.capacity = DEBRIS.capacity[kind];
+    const geometry = debrisGeometry(kind);
+    this.rise = geometry.boundingBox?.max.y ?? 0;
+    this.mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ ...DEBRIS.finish[kind], vertexColors: true }), this.capacity);
+    this.mesh.name = kind;
+    this.mesh.setColorAt(0, PLAIN_COLOUR);
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = true;
+  }
+
+  add(piece: Piece): void {
+    if (this.pieces.length >= this.capacity) this.pieces.shift();
+    this.pieces.push(piece);
+    this.repaint = true;
+  }
+
+  step(dt: number, car: CarPlace | null): void {
+    for (const piece of this.pieces) {
+      piece.age += dt;
+      if (!piece.resting) this.move(piece, dt, car);
+    }
+    const kept = this.pieces.filter(({ age }) => age < DEBRIS.maxAgeSeconds);
+    if (kept.length === this.pieces.length) return;
+    this.pieces = kept;
+    this.repaint = true;
+  }
+
+  private move(piece: Piece, dt: number, car: CarPlace | null): void {
+    piece.vy -= DEBRIS.gravity * dt;
+    piece.x += piece.vx * dt;
+    piece.y += piece.vy * dt;
+    piece.z += piece.vz * dt;
+    piece.ry += piece.wy * dt;
+    piece.rx = piece.landed ? damp(piece.rx, flat(piece.rx), DEBRIS.tipRate, dt) : piece.rx + piece.wx * dt;
+    piece.rz = piece.landed ? damp(piece.rz, flat(piece.rz), DEBRIS.tipRate, dt) : piece.rz + piece.wz * dt;
+    meetWall(piece);
+    if (car) keepOffCar(piece, car);
+    const tilt = tiltOf(piece), ground = piece.ground.height + piece.size * lerp(this.rise, 0.5, tilt);
+    if (piece.y < ground) {
+      piece.y = ground;
+      piece.vy = -piece.vy * DEBRIS.bounce;
+      piece.vx *= DEBRIS.scrub;
+      piece.vz *= DEBRIS.scrub;
+      piece.wy *= DEBRIS.settledSpin;
+      piece.landed = true;
+      piece.resting = tilt < DEBRIS.restTilt && Math.hypot(piece.vx, piece.vy, piece.vz) < DEBRIS.restSpeed;
+    }
+    piece.above = piece.y - ground;
+  }
+
+  draw(eye: THREE.Vector3, share: number): void {
+    this.mesh.count = this.pieces.length;
+    this.pieces.forEach((piece, slot) => {
+      const fade = Math.min(1, (DEBRIS.maxAgeSeconds - piece.age) / DEBRIS.fadeSeconds);
+      const size = shownSize(piece.size, piece.above, this.position.set(piece.x, piece.y, piece.z).distanceTo(eye)) * share * fade;
+      this.rotation.setFromEuler(this.euler.set(piece.rx, piece.ry, piece.rz));
+      this.mesh.setMatrixAt(slot, this.matrix.compose(this.position, this.rotation, this.scale.set(size, size, size * piece.narrow)));
+      if (this.repaint) this.mesh.setColorAt(slot, piece.colour);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.repaint && this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.repaint = false;
+  }
+}
+
+export class Debris {
+  readonly object = new THREE.Group();
+  private readonly piles: Readonly<Record<DebrisKind, Pile>> = { panel: new Pile('panel'), trim: new Pile('trim'), glass: new Pile('glass') };
+  private readonly trimColours = DEBRIS.trimColours.map((colour) => new THREE.Color(colour));
+  private readonly glassColour = new THREE.Color(DEBRIS.glassColour);
+  private readonly random: Random;
+  private share = 1;
+  private clearing = false;
+  private stirred = false;
+
+  constructor(random: Random = Math.random) {
+    this.random = random;
+    this.object.name = 'debris';
+    this.object.add(...this.all().map(({ mesh }) => mesh));
+  }
+
+  private all(): Pile[] {
+    return DEBRIS_KINDS.map((kind) => this.piles[kind]);
   }
 
   get count(): number {
-    return this.pieces.length;
+    return this.all().reduce((sum, { pieces }) => sum + pieces.length, 0);
   }
 
-  spawn(x: number, y: number, z: number, awayX: number, awayZ: number, speed: number, count: number, colours: readonly THREE.Color[], floorAt: FloorAt = () => 0): void {
+  spawn(x: number, y: number, z: number, awayX: number, awayZ: number, speed: number, count: number, paint: THREE.Color, groundAt: GroundAt = () => OPEN_GROUND): void {
     if (this.clearing) this.finishClear();
+    const { random } = this, turn = (): number => (random() - 0.5) * 2 * DEBRIS.spin;
     for (let i = 0; i < Math.min(count, DEBRIS.maxPerHit); i++) {
-      const angle = Math.atan2(awayX, awayZ) + (Math.random() - 0.5) * 2 * DEBRIS.spread;
-      const pace = speed * (0.35 + Math.random() * 0.9);
-      const colour = colours[Math.floor(Math.random() * colours.length)] ?? null;
-      const piece: Piece = {
-        x, y: y + Math.random() * 0.4, z,
-        vx: Math.sin(angle) * pace, vy: 1.5 + Math.random() * speed * 0.45, vz: Math.cos(angle) * pace,
-        rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6,
-        wx: (Math.random() - 0.5) * 18, wy: (Math.random() - 0.5) * 18, wz: (Math.random() - 0.5) * 18,
-        sx: 0.08 + Math.random() * 0.3, sy: 0.02 + Math.random() * 0.05, sz: 0.06 + Math.random() * 0.22,
-        age: 0,
-        floorAt,
-        resting: false,
-        colour: colour ? colour.clone() : null,
-      };
-      const full = this.pieces.length >= DEBRIS.capacity;
-      const slot = full ? this.next : this.pieces.length;
-      this.pieces[slot] = piece;
-      if (full) this.next = (slot + 1) % DEBRIS.capacity;
-      if (colour) this.object.setColorAt(slot, colour);
-      this.write(slot, piece, 1);
+      const kind = DEBRIS.order[i % DEBRIS.order.length] ?? 'glass', way = i % 2 === 0 ? 1 : -1;
+      const back = between(random, ...DEBRIS.backward), pace = speed * between(random, ...DEBRIS.pace), start = random() * DEBRIS.startSpread * way;
+      const alongX = awayZ * way * Math.cos(back) + awayX * Math.sin(back), alongZ = -awayX * way * Math.cos(back) + awayZ * Math.sin(back);
+      const fromX = x + awayZ * start, fromY = y + random() * DEBRIS.startRise, fromZ = z - awayX * start;
+      const [smallest, largest] = DEBRIS.size[kind];
+      const colour = kind === 'panel' ? paint : kind === 'glass' ? this.glassColour : this.trimColours[Math.floor(random() * this.trimColours.length)] ?? PLAIN_COLOUR;
+      const ground = groundAt(fromX, fromZ);
+      this.piles[kind].add({
+        x: fromX, y: fromY, z: fromZ,
+        vx: alongX * pace, vy: DEBRIS.lift + random() * speed * DEBRIS.liftShare, vz: alongZ * pace,
+        rx: random() * 6, ry: random() * 6, rz: random() * 6,
+        wx: turn(), wy: turn(), wz: turn(),
+        size: between(random, smallest, largest), narrow: between(random, ...DEBRIS.narrow),
+        colour: colour.clone(), groundAt, ground,
+        age: 0, above: fromY - ground.height, landed: false, resting: false,
+      });
     }
-    this.object.count = this.pieces.length;
-    if (this.object.instanceColor) this.object.instanceColor.needsUpdate = true;
-    this.object.instanceMatrix.needsUpdate = true;
+    this.stirred = true;
   }
 
   clear(): void {
-    if (this.pieces.length > 0) this.clearing = true;
+    if (this.count > 0) this.clearing = true;
   }
 
-  update(dt: number): void {
-    if (this.pieces.length === 0) return;
+  update(dt: number, car: CarPlace | null = null): void {
+    if (this.count === 0) return;
     if (this.clearing) {
-      this.shrink = Math.max(0, this.shrink - dt / DEBRIS.clearSeconds);
-      if (this.shrink === 0) {
+      this.share = Math.max(0, this.share - dt / DEBRIS.clearSeconds);
+      if (this.share === 0) {
         this.finishClear();
         return;
       }
     }
-    let moved = this.clearing;
-    let colorsDirty = false;
-    let write = 0;
-    let oldest = -1;
-    for (let read = 0; read < this.pieces.length; read++) {
-      const piece = this.pieces[read];
-      if (!piece) continue;
-      piece.age += dt;
-      if (piece.age >= DEBRIS.maxAgeSeconds) continue;
-      if (oldest < 0 && read >= this.next) oldest = write;
-      if (!piece.resting) {
-        moved = true;
-        piece.vy -= DEBRIS.gravity * dt;
-        piece.x += piece.vx * dt;
-        piece.y += piece.vy * dt;
-        piece.z += piece.vz * dt;
-        piece.rx += piece.wx * dt;
-        piece.ry += piece.wy * dt;
-        piece.rz += piece.wz * dt;
-        const floor = piece.floorAt(piece.x, piece.z) + piece.sy * 0.5 + 0.01;
-        if (piece.y < floor) {
-          piece.y = floor;
-          piece.vy = -piece.vy * DEBRIS.bounce;
-          piece.vx *= DEBRIS.scrub;
-          piece.vz *= DEBRIS.scrub;
-          piece.wx *= DEBRIS.scrub;
-          piece.wy *= DEBRIS.scrub;
-          piece.wz *= DEBRIS.scrub;
-          if (Math.hypot(piece.vx, piece.vy, piece.vz) < DEBRIS.restSpeed) {
-            piece.resting = true;
-            piece.rx = 0;
-            piece.rz = 0;
-          }
-        }
-      }
-      const fadeScale = this.fadeScale(piece);
-      const shifted = write !== read;
-      if (shifted) {
-        this.pieces[write] = piece;
-        this.object.setColorAt(write, piece.colour ?? PLAIN_COLOUR);
-        colorsDirty = true;
-        moved = true;
-      }
-      if (!piece.resting || this.clearing || fadeScale < 1 || shifted) {
-        moved = true;
-        this.write(write, piece, fadeScale);
-      }
-      write++;
+    for (const pile of this.all()) {
+      pile.step(dt, car);
+      if (this.clearing || pile.repaint || pile.pieces.some(({ resting, age }) => !resting || age > DEBRIS.maxAgeSeconds - DEBRIS.fadeSeconds)) this.stirred = true;
     }
-    if (write < this.pieces.length) {
-      this.pieces.length = write;
-      this.object.count = write;
-      if (oldest > 0) {
-        this.pieces.push(...this.pieces.splice(0, oldest));
-        for (let slot = 0; slot < write; slot++) {
-          const piece = this.pieces[slot];
-          if (!piece) continue;
-          this.object.setColorAt(slot, piece.colour ?? PLAIN_COLOUR);
-          this.write(slot, piece, this.fadeScale(piece));
-        }
-        colorsDirty = true;
-        moved = true;
-      }
-      this.next = 0;
-      if (write === 0) {
-        this.finishClear();
-        return;
-      }
-    }
-    if (colorsDirty && this.object.instanceColor) this.object.instanceColor.needsUpdate = true;
-    if (moved) this.object.instanceMatrix.needsUpdate = true;
   }
 
-  private fadeScale(piece: Piece): number {
-    return piece.age > DEBRIS.maxAgeSeconds - DEBRIS.fadeSeconds ? Math.max(0, (DEBRIS.maxAgeSeconds - piece.age) / DEBRIS.fadeSeconds) : 1;
-  }
-
-  private write(slot: number, piece: Piece, fadeScale: number): void {
-    this.rotation.setFromEuler(this.euler.set(piece.rx, piece.ry, piece.rz));
-    this.scale.set(piece.sx, piece.sy, piece.sz).multiplyScalar(this.shrink * fadeScale);
-    this.object.setMatrixAt(slot, this.matrix.compose(this.position.set(piece.x, piece.y, piece.z), this.rotation, this.scale));
+  draw(eye: THREE.Vector3): void {
+    if (!this.stirred) return;
+    for (const pile of this.all()) pile.draw(eye, this.share);
+    this.stirred = this.all().some(({ pieces }) => pieces.some(({ resting }) => !resting));
   }
 
   private finishClear(): void {
-    this.pieces.length = 0;
-    this.next = 0;
-    this.shrink = 1;
+    for (const pile of this.all()) pile.pieces = [];
+    this.share = 1;
     this.clearing = false;
-    this.object.count = 0;
+    this.stirred = true;
   }
 }

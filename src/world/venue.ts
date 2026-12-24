@@ -44,6 +44,7 @@ export interface Venue {
   readonly rainColour: readonly [number, number, number];
   readonly rainAmount: number;
   readonly rainDensity: number;
+  verge?(lateral: number): number;
   update(view: VenueView): number;
 }
 

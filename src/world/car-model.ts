@@ -158,7 +158,7 @@ export interface CarVisual {
   readonly damage: CarDamage;
   readonly wheels: readonly WheelPoint[];
   readonly exhausts: readonly THREE.Vector3[];
-  readonly debrisColours: readonly THREE.Color[];
+  readonly debrisPaint: THREE.Color;
   update(car: CarState, input: CarInput, wallAheadMetres: number, dt: number, ride?: RideSample): void;
   resetRide(): void;
   place(x: number, z: number, yaw: number): void;
@@ -381,7 +381,7 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
     damage,
     wheels: wheelPoints,
     exhausts,
-    debrisColours: [debrisPaint, debrisPaint, new THREE.Color(0x0b0b0e), new THREE.Color(0x2a2d33)],
+    debrisPaint,
     place(x, z, yaw) {
       root.position.set(x, 0, z);
       root.rotation.y = yaw;

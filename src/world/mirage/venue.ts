@@ -13,6 +13,7 @@ import { createMirageUniforms } from './finish.ts';
 import { buildGlimmer } from './glimmer.ts';
 import { buildGround } from './ground.ts';
 import { buildHarbour } from './harbour.ts';
+import { vergeHeight } from './ground-plan.ts';
 import { createCarLamps } from './lamps.ts';
 import { buildNight } from './night.ts';
 import { lightScenery } from './probes.ts';
@@ -56,6 +57,7 @@ export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
     rainColour: MIRAGE.rainColour,
     get rainAmount() { return MIRAGE.rainAmount * night; },
     rainDensity: MIRAGE.rainDensity,
+    verge: (lateral) => vergeHeight(Math.abs(lateral)),
     update(view) {
       const sample = sampleAt(track, view.trackIndex);
       const station = mod(sample.s + (view.x - sample.x) * sample.tx + (view.z - sample.z) * sample.tz, track.length);
