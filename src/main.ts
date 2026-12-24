@@ -309,7 +309,7 @@ async function boot(): Promise<void> {
     current: () => active.info.id,
     async begin(id) {
       hud.setLoading(true);
-      cover.show({ paint: paintHex(paintById(selectedPaint)), track: id, sky: GAME.sky });
+      cover.show({ paint: paintHex(paintById(selectedPaint)), track: id, sky: GAME.sky, rain: rainTarget === 1 });
       delete document.body.dataset['scene'];
       await new Promise((resolve) => window.setTimeout(resolve, SCENE_FADE_MS));
     },

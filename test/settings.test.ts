@@ -44,7 +44,7 @@ test('a page without a place for the settings is refused', () => {
 
 test('a shared link and the first screen show the same picture, for every colour and place', () => {
   for (const paint of Object.values(PICTURE_COLOURS)) {
-    for (const start of [{ track: 'city', sky: 'night' }, { track: 'city', sky: 'sunset' }, { track: 'mirage', sky: 'night' }]) {
+    for (const start of [{ track: 'city', sky: 'night', rain: true }, { track: 'city', sky: 'night', rain: false }, { track: 'city', sky: 'sunset', rain: false }, { track: 'mirage', sky: 'night', rain: false }]) {
       const html = applySettings(page, { ...settings, paint, ...start }), picture = pictureFor({ paint, ...start });
       assert.equal(/<meta property="og:image" content="([^"]*)"/.exec(html)?.[1], picture);
       assert.equal(/<div id="cover"[^>]* hidden><img src="([^"]*)"/.exec(html)?.[1], picture);

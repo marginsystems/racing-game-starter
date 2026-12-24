@@ -5,12 +5,12 @@ import { PICTURE_COLOURS, pictureColour, pictureFor, picturePlace, titleOf } fro
 
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function coverOf({ paint, track, sky }) {
+function coverOf(settings) {
   const attributes = {
-    place: picturePlace({ track, sky }), colour: pictureColour(paint), colours: Object.keys(PICTURE_COLOURS).join(' '),
-    city: picturePlace({ track: 'city', sky }), mirage: picturePlace({ track: 'mirage', sky }),
+    place: picturePlace(settings), colour: pictureColour(settings.paint), colours: Object.keys(PICTURE_COLOURS).join(' '),
+    city: picturePlace({ ...settings, track: 'city' }), mirage: picturePlace({ ...settings, track: 'mirage' }),
   };
-  return `<div id="cover"${Object.entries(attributes).map(([name, value]) => ` data-${name}="${value}"`).join('')} hidden><img src="${pictureFor({ paint, track, sky })}" alt="" fetchpriority="high" /></div>`;
+  return `<div id="cover"${Object.entries(attributes).map(([name, value]) => ` data-${name}="${value}"`).join('')} hidden><img src="${pictureFor(settings)}" alt="" fetchpriority="high" /></div>`;
 }
 
 function coverName(name) {

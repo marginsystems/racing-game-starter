@@ -6,9 +6,10 @@ const { applySettings } = await import(new URL(`file://${project}/settings.mjs`)
 const { PICTURE_COLOURS, PICTURE_PLACES } = await import(new URL(`file://${project}/first-screen.mjs`));
 const { gameServer } = await import(new URL(`file://${project}/serve.mjs`));
 const sample = JSON.parse(readFileSync(`${project}/game.json`, "utf8"));
-const start = { city: { track: "city", sky: "night" }, sunset: { track: "city", sky: "sunset" }, mirage: { track: "mirage", sky: "night" } };
+const night = { track: "city", sky: "night" }, evening = { track: "city", sky: "sunset" }, wet = { rain: true }, dry = { rain: false };
+const start = { city: { ...night, ...wet }, "city-dry": { ...night, ...dry }, sunset: { ...evening, ...wet }, "sunset-dry": { ...evening, ...dry }, mirage: { track: "mirage", sky: "night" } };
 const driftPoints = { reads: "drift points", from: 120 }, lapSeconds = { reads: "lap seconds", from: 4 };
-const moment = { city: driftPoints, sunset: driftPoints, mirage: lapSeconds };
+const moment = { city: driftPoints, "city-dry": driftPoints, sunset: driftPoints, "sunset-dry": driftPoints, mirage: lapSeconds };
 
 const holdFrames = () => {
   const draw = window.requestAnimationFrame.bind(window), held = [];

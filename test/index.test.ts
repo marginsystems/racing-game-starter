@@ -12,7 +12,7 @@ const settings = { name: 'Neon Drift', tagline: 'One city, one lap', paint: '#19
 interface Visit {
   readonly search?: string;
   readonly kept?: Readonly<Record<string, string>>;
-  readonly start?: { readonly track?: string; readonly sky?: string };
+  readonly start?: { readonly track?: string; readonly sky?: string; readonly rain?: boolean };
   readonly html?: (written: string) => string;
 }
 
@@ -46,6 +46,14 @@ test('the address picks the course, then the last visit, then game.json', async 
   assert.deepEqual((await firstPicture({ kept, start: { track: 'mirage', sky: 'sunset' } })).src, 'share/sunset-teal.jpg');
   assert.deepEqual((await firstPicture({ search: '?track=moon', kept: { [VENUE_STORAGE_KEY]: 'toString' }, start: { track: 'mirage' } })).src, 'share/mirage-teal.jpg');
   assert.equal((await firstPicture({ search: '?track=mirage' })).place, 'mirage');
+});
+
+test('a visitor who comes back to the city of a dry game sees a dry road', async () => {
+  const start = { track: 'mirage', rain: false }, kept = { [VENUE_STORAGE_KEY]: 'city' };
+  const { src, place } = await firstPicture({ kept, start });
+  assert.deepEqual([src, place], ['share/city-dry-teal.jpg', 'city-dry']);
+  assert.equal((await firstPicture({ kept, start: { ...start, sky: 'sunset' } })).src, 'share/sunset-dry-teal.jpg');
+  assert.equal((await firstPicture({ start })).src, 'share/mirage-teal.jpg');
 });
 
 test('a colour picked on the last visit is shown again, and an unknown one is not', async () => {

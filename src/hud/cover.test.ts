@@ -96,13 +96,19 @@ test('without a menu, or for less motion, the words only fade', () => {
 
 test('another course brings its own picture, which waits until it can be drawn', async () => {
   const { cover, scene, picture } = setup();
-  cover.show({ paint: '#d8dde3', track: 'city', sky: 'night' });
+  cover.show({ paint: '#d8dde3', track: 'city', sky: 'night', rain: true });
   assert.equal(picture.className, '');
   cover.show({ paint: '#e8102a', track: 'mirage', sky: 'night' });
   assert.deepEqual([picture.getAttribute('src'), scene.dataset['place'], picture.className], ['share/mirage-red.jpg', 'mirage', 'waiting']);
   picture.drawn();
   await settled();
   assert.equal(picture.className, '');
+});
+
+test('back to the city with the rain off shows a dry road', () => {
+  const { cover, scene, picture } = setup('mirage');
+  cover.show({ paint: '#e8102a', track: 'city', sky: 'sunset', rain: false });
+  assert.deepEqual([picture.getAttribute('src'), scene.dataset['place']], ['share/sunset-dry-red.jpg', 'sunset-dry']);
 });
 
 test('a picture that comes too late does not show the wrong course', async () => {

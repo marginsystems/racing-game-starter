@@ -4,7 +4,7 @@
   overflow: hidden;
   background: linear-gradient(#14161d, #23242b 38%, #2b2a2b 52%, #17171a);
 }
-#cover[data-place='sunset'] { background: linear-gradient(#6d4a78, #b7768f 34%, #4a3040 50%, #2a1c28); }
+#cover[data-place^='sunset'] { background: linear-gradient(#6d4a78, #b7768f 34%, #4a3040 50%, #2a1c28); }
 #cover[data-place='mirage'] { background: linear-gradient(#e2cda6, #cdb790 30%, #6d675c 48%, #3b3b3d); }
 #cover img {
   width: 100%;

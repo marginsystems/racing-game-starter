@@ -2,6 +2,7 @@ export interface PictureSettings {
   readonly paint: string;
   readonly track?: string;
   readonly sky?: string;
+  readonly rain?: boolean;
 }
 
 export interface TitleLook {

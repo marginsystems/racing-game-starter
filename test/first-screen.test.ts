@@ -21,6 +21,17 @@ test('the picture shows the car in the nearest colour, in the place the game sta
   ] as const) assert.equal(pictureFor(settings), picture, settings.paint);
 });
 
+test('a dry game has a picture of a dry road, and the coast starts dry either way', () => {
+  for (const [start, dry, wet] of [
+    [{ track: 'city', sky: 'night' }, 'share/city-dry-red.jpg', 'share/city-red.jpg'],
+    [{ track: 'city', sky: 'sunset' }, 'share/sunset-dry-red.jpg', 'share/sunset-red.jpg'],
+    [{ track: 'mirage', sky: 'sunset' }, 'share/mirage-red.jpg', 'share/mirage-red.jpg'],
+  ] as const) {
+    const settings = { paint: '#e8102a', ...start };
+    assert.deepEqual([pictureFor({ ...settings, rain: false }), pictureFor({ ...settings, rain: true }), pictureFor(settings)], [dry, wet, wet]);
+  }
+});
+
 test('a paint gets the picture a person would pick for it', () => {
   for (const [colour, paints] of Object.entries({
     rose: ['#ff2a6d', '#e91e63', '#ff4d8d', '#ffc0cb'],

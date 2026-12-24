@@ -2,7 +2,7 @@ export const PICTURE_COLOURS = {
   white: '#d8dde3', black: '#15171c', red: '#e8102a', orange: '#ff6a13', yellow: '#ffc400',
   green: '#1fae54', teal: '#19c3d6', blue: '#1f6fe5', purple: '#7a2ff0', pink: '#ff3fa4', rose: '#ff2a6d',
 };
-export const PICTURE_PLACES = ['city', 'sunset', 'mirage'];
+export const PICTURE_PLACES = ['city', 'city-dry', 'sunset', 'sunset-dry', 'mirage'];
 
 const DEGREES_FOR_LIGHTNESS = 75;
 
@@ -30,9 +30,9 @@ export function pictureColour(paint) {
   return nearest.name;
 }
 
-export const picturePlace = ({ track, sky }) => (track === 'mirage' ? 'mirage' : sky === 'sunset' ? 'sunset' : 'city');
+export const picturePlace = ({ track, sky, rain }) => (track === 'mirage' ? 'mirage' : `${sky === 'sunset' ? 'sunset' : 'city'}${rain === false ? '-dry' : ''}`);
 
-export const pictureFor = ({ paint, track, sky }) => `share/${picturePlace({ track, sky })}-${pictureColour(paint)}.jpg`;
+export const pictureFor = ({ paint, ...start }) => `share/${picturePlace(start)}-${pictureColour(paint)}.jpg`;
 
 export const LONG_NAME = 12;
 
