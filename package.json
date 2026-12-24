@@ -13,13 +13,11 @@
     "preview": "vite preview",
     "start": "node serve.mjs"
   },
-  "dependencies": {
-    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
-    "three": "0.187.0"
-  },
   "devDependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
     "@types/node": "22.20.5",
     "@types/three": "0.187.0",
+    "three": "0.187.0",
     "typescript": "7.0.2",
     "vite": "8.3.5"
   },

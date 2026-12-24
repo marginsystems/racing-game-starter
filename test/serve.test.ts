@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -178,4 +178,14 @@ test('only reading is allowed, and a HEAD request has no body', async () => {
   assert.equal(head.status, 200);
   assert.equal(head.headers['content-length'], '1000');
   assert.equal(head.body.length, 0);
+});
+
+test('the server needs no package, so whatever Vite bundles is listed under devDependencies', async () => {
+  const { scripts, ...listed } = JSON.parse(await readFile('package.json', 'utf8')) as Record<string, Record<string, string>>;
+  for (const list of ['dependencies', 'optionalDependencies', 'peerDependencies']) assert.deepEqual(listed[list] ?? {}, {}, list);
+  for (const bundled of ['three', '@dimforge/rapier3d-deterministic-compat']) assert.match(listed['devDependencies']?.[bundled] ?? '', /^\d+\.\d+\.\d+$/, bundled);
+  assert.deepEqual([scripts?.['start'], scripts?.['prestart'], scripts?.['poststart']], ['node serve.mjs', undefined, undefined]);
+  const asked = [...(await readFile('serve.mjs', 'utf8')).matchAll(/\bfrom\s*'([^']+)'|\bimport\s*\(?\s*'([^']+)'/g)].map((found) => found[1] ?? found[2] ?? '');
+  assert.ok(asked.length > 5);
+  assert.deepEqual(asked.filter((name) => !name.startsWith('node:')), []);
 });

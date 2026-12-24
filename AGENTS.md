@@ -9,6 +9,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 - `npm test`: every test, about a minute on a small machine. Run it after changing code in `sim/` or `src/`.
 - A change to `game.json` alone needs no new build and no tests once there is a `dist`: run `npm run settings`. In Mergestorm, then publish it.
 - `npm run dev` or `npm start`: serves the game. `npm start` serves `dist`, so build first.
+- A new package goes under `devDependencies` when Vite bundles it, like `three`, and under `dependencies` only when the server itself (`serve.mjs`) needs it.
 
 ## The changes people ask for most
 
