@@ -28,3 +28,11 @@ test('a setting for one screen size that comes back without it is found', () => 
   assert.deepEqual(setAgain("@import './menu.css'; .shade { background: white; width: 1px }", [part]), ['.shade { background }']);
   assert.deepEqual(setAgain('.shade:is(.a, .b) { background: white }', [part]), []);
 });
+
+test('the keys at the start of a race stand below the lit start sign, which ends at 13% of the height', async () => {
+  const drive = await readFile(new URL('drive.css', folder), 'utf8');
+  const [, place = ''] = /^\.drive-keys \{([^}]*)\}/m.exec(drive) ?? [];
+  assert.match(place, /position: absolute/);
+  const top = Number(/top: (\d+)%/.exec(place)?.[1]);
+  assert.ok(top > 13 && top < 25, `${top}`);
+});

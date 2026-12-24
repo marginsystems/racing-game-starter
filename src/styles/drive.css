@@ -84,11 +84,11 @@
   text-align: center;
   text-shadow: var(--legible);
 }
-.drift, .wrong-way, .drive-keys { grid-area: 1 / 1; }
+.drift, .wrong-way { grid-area: 1 / 1; }
 .drift { display: flex; align-items: baseline; gap: 10px; }
 .drift, .wrong-way { opacity: 0; visibility: hidden; transform: translateY(-14px) scale(0.92); transition: opacity var(--fade), transform var(--move), visibility var(--fade); }
 .drift.on, .wrong-way.on { opacity: 1; visibility: visible; transform: none; }
-.drive-keys { align-self: start; gap: 14px; color: var(--ink); opacity: 0; visibility: hidden; transform: translateY(-10px); transition: opacity var(--quick), transform var(--quick), visibility var(--quick); }
+.drive-keys { position: absolute; top: 17%; inset-inline: 0; justify-content: center; gap: 14px; color: var(--ink); text-shadow: var(--legible); opacity: 0; visibility: hidden; transform: translateY(-10px); transition: opacity var(--quick), transform var(--quick), visibility var(--quick); }
 .hud:is([data-mode='racing'], [data-mode='countdown']) .drive-keys.on { opacity: 1; visibility: visible; transform: none; transition: opacity var(--fade), transform var(--move); }
 .drive-keys .key-chip { background: var(--glass-on); }
 .drift-points { font: 800 calc(var(--dial) * 0.36)/0.8 var(--face); }

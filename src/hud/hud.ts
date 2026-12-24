@@ -116,13 +116,12 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
   const cluster = createSpeedCluster(touch), map = createCourseMap(), lap = createLapReadout(), score = createScoreReadout();
   const callouts = createCallouts(touch), radio = createRadioToast(), frameRate = createFrameRate(settings.frameRate);
   const swipe = make('div', 'venue-swipe'), driveKeys = touch ? null : createDriveKeys();
-  if (driveKeys) callouts.element.append(driveKeys.element);
   map.setCourse(courseOf(first));
   settings.onFrameRate((on) => frameRate.show(on));
   root.append(
     make('div', 'shade'), make('div', 'corner-shade'), swipe,
     corner('top-left', lap.element, frameRate.element), corner('top-right', score.element), corner('bottom-left', radio.element, map.element), corner('bottom-right', cluster.damage, cluster.element),
-    callouts.element, callouts.countdownElement, lobby.element, pause.element, settings.element, make('div', 'curtain'),
+    callouts.element, ...(driveKeys ? [driveKeys.element] : []), callouts.countdownElement, lobby.element, pause.element, settings.element, make('div', 'curtain'),
   );
 
   let mode: GameMode = 'boot', course: string = first;
