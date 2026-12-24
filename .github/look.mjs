@@ -32,6 +32,10 @@ function coverEdges({ top, bottom, left, right }) {
   for (const [name, place] of covers) document.body.insertAdjacentHTML("beforeend", `<div data-cover="${name}" style="position:fixed;${place};z-index:99;background:#18181b"></div>`);
 }
 
+function everythingHasArrived() {
+  return document.getAnimations().every((motion) => motion.playState === "finished" || motion.effect.getComputedTiming().endTime === Infinity);
+}
+
 function layoutProblems({ above, below }) {
   const seen = { opacityProperty: true, visibilityProperty: true };
   const shown = [...document.querySelectorAll("#hud *")].filter((part) => part.checkVisibility(seen));
@@ -100,7 +104,10 @@ for (const { name, notch = noNotch, ...screen } of screens) {
     if (loading) await page.waitForFunction(() => document.fonts.size > 0 && document.fonts.status === "loaded" && document.querySelector("#cover img:not(.waiting)")?.naturalWidth > 0, null, { timeout: 60_000 });
     await page.evaluate(coverEdges, notch);
     if (loading) await page.waitForTimeout(1_000);
-    else await page.waitForSelector('body[data-still="done"]', { timeout: 240_000 });
+    else {
+      await page.waitForSelector('body[data-still="done"]', { timeout: 240_000 });
+      await page.waitForFunction(everythingHasArrived, null, { timeout: 60_000 });
+    }
     const picture = await page.screenshot({ timeout: 240_000 });
     const seconds = (Date.now() - started) / 1000;
     writeFileSync(`${pictures}/${look}-${name}-${scene}.png`, picture);
