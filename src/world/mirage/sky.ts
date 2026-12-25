@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { lerp, smoothstep } from '../../../sim/math.ts';
 import type { WorldMoment } from '../../../sim/mirage/world.ts';
+import { QUICK_LOOK } from '../../render/quick-look.ts';
+import { SKY_LAYER } from '../../render/reflection.ts';
 import { loadVisibleSkyPhoto, SKY_PHOTO } from '../../render/sky-photo.ts';
 import { skyEnvironment } from '../../render/sky-environment.ts';
 import { createShadowLight, type Sky } from '../../render/sky.ts';
@@ -130,6 +132,7 @@ export function createMirageSky(scene: THREE.Scene, renderer: THREE.WebGLRendere
   dome.scale.setScalar(MIRAGE_SKY.domeRadius);
   dome.frustumCulled = false;
   dome.renderOrder = -10;
+  dome.layers.enable(SKY_LAYER);
   scene.add(dome);
 
   const probeUniforms = { ...uniforms, uTurn: { value: 0 }, uDusk: { value: 0 }, uProbe: { value: 1 } };
@@ -143,19 +146,26 @@ export function createMirageSky(scene: THREE.Scene, renderer: THREE.WebGLRendere
     probeUniforms.uDusk.value = dusk;
     return skyEnvironment(renderer, skyOnly, MIRAGE_SKY.environmentSigma, 1, 400);
   };
-  let environments = { day: bake(0, 0), dusk: bake(0, 1), night: bake(1, 0) };
+  type SkyLight = 'day' | 'dusk' | 'night';
+  const environments = new Map<SkyLight, THREE.Texture>();
+  const environment = (light: SkyLight): THREE.Texture => {
+    const known = environments.get(light) ?? bake(light === 'night' ? 1 : 0, light === 'dusk' ? 1 : 0);
+    environments.set(light, known);
+    return known;
+  };
+  const bakeAll = (): void => { if (!QUICK_LOOK) for (const light of ['day', 'dusk', 'night'] as const) environment(light); };
+  bakeAll();
   void Promise.all([loadVisibleSkyPhoto(SKY_PHOTO.clear), loadVisibleSkyPhoto(SKY_SHOT.day.file), loadVisibleSkyPhoto(SKY_SHOT.dusk.file)]).then(([clear, day, dusk]) => {
     if (!clear || !day || !dusk) return;
     uniforms.tClear.value = clear;
     uniforms.tDay.value = day;
     uniforms.tDusk.value = dusk;
     uniforms.uPhotos.value = 1;
-    const previous = environments;
-    environments = { day: bake(0, 0), dusk: bake(0, 1), night: bake(1, 0) };
+    const previous = [...environments.values()];
+    environments.clear();
+    bakeAll();
     apply();
-    previous.day.dispose();
-    previous.dusk.dispose();
-    previous.night.dispose();
+    for (const texture of previous) texture.dispose();
   });
 
   const sun = createShadowLight(scene, { direction: DAY.sun, colour: DAY.sunColour, intensity: DAY.sunIntensity, halfExtent: MIRAGE_SKY.shadowHalfExtent, distance: MIRAGE_SKY.shadowDistance });
@@ -199,7 +209,7 @@ export function createMirageSky(scene: THREE.Scene, renderer: THREE.WebGLRendere
     shared.uSunWay.value.copy(sun.direction);
     fog.density = blend((act) => act.fogDensity);
     if (!active) return;
-    scene.environment = night > MIRAGE_SKY.nightTurn ? environments.night : dusk > MIRAGE_SKY.nightTurn ? environments.dusk : environments.day;
+    scene.environment = environment(night > MIRAGE_SKY.nightTurn ? 'night' : dusk > MIRAGE_SKY.nightTurn ? 'dusk' : 'day');
     scene.environmentIntensity = open * scale;
   }
 

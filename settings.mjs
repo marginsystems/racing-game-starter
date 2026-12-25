@@ -51,15 +51,14 @@ async function timesIn(folder, skipped = new Set()) {
   return found.flat();
 }
 
-async function writeSettings(project) {
+export async function writeSettings(project) {
   const beforeLooking = new Date();
   const page = join(project, 'dist', 'index.html');
   const settings = JSON.parse(await readFile(join(project, 'game.json'), 'utf8'));
   const problems = settingProblems(settings);
   if (problems.length > 0) {
     console.error([...problems, 'Nothing was changed.'].join('\n'));
-    process.exitCode = 1;
-    return;
+    return false;
   }
   const [html, sources, built] = await Promise.all([readFile(page, 'utf8'), timesIn(project, NOT_A_SOURCE), timesIn(join(project, 'dist'))]);
   const files = built.filter((entry) => !entry.folder);
@@ -67,6 +66,7 @@ async function writeSettings(project) {
   await writeFile(page, applySettings(html, settings));
   if (sources.every(({ time }) => time <= oldest)) await Promise.all(files.map(({ path }) => utimes(path, beforeLooking, beforeLooking)));
   console.log([`dist/index.html is now "${settings.name}"`, ...settingNotes(settings)].join('\n'));
+  return true;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await writeSettings(dirname(fileURLToPath(import.meta.url)));
+if (process.argv[1] === fileURLToPath(import.meta.url) && !await writeSettings(dirname(fileURLToPath(import.meta.url)))) process.exitCode = 1;

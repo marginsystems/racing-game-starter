@@ -82,6 +82,8 @@ jobs:
           npm test
           npm run build
           cmp dist/index.html "$RUNNER_TEMP/copy/dist/index.html"
+          time npm run look
+          cp .scratch/look.png "$RUNNER_TEMP/pictures/quick-look.png"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

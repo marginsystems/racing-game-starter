@@ -84,14 +84,16 @@ The city's light is baked at night, so it has no day. On the coast it rains only
 
 ## Look at your change
 
-Open the game with `?mute=1` so it stays silent. `&track=city` or `&track=mirage` picks the course, and V changes the camera in a race.
+A change to `game.json` alone needs no look: every value is checked and tested, and `npm run settings` says when a place does not have it.
 
-A machine without a graphics card draws on the processor, and one frame takes 10 seconds or more. The game notices this by itself: it starts at the lowest graphics level, draws the menu once and rests until a click, a key or a new window size. When `body[data-still="done"]` appears, take the picture. Allow two minutes for each page, and open one page at a time.
+After a change to the page or the scene, run `npm run build && npm run look`. It takes one small picture, 640 × 360, of the start of a race with the present settings and writes it to `.scratch/look.png`. It uses the browser that is already on the machine and stays silent. When the page reports an error, it prints it. With 4 processors and no graphics card it takes 20 to 40 seconds on the coast road and 10 to 25 in the city, depending on the machine.
+
+For anything else open the game yourself, always with `?mute=1`. `&track=city` or `&track=mirage` picks the course, and V changes the camera in a race. A machine without a graphics card draws on the processor, and a large picture takes minutes: 1440 × 810 took more than five. The game notices such a machine by itself: it starts at the lowest graphics level, draws the menu once and rests until a click, a key or a new window size. When `body[data-still="done"]` appears, take the picture. Open one page at a time.
 
 - `?mute=1&still=1` draws the menu once on any machine.
 - `?mute=1&capture=drift` starts in a race and drives itself. Add `&still=1` for one picture of the race, `&track=mirage` for the other course and `&view=cockpit` for the driver's seat.
 
-Before this project was packed, the menu and a race were pictured at 1440 and 390 pixels wide, in a chat's side panel, on a small phone and a phone held sideways, in rain and dry, at night and at sunset, with short and long names, and Mirage Coast and the cockpit on a desktop and a phone: no errors, nothing cut off, nothing overlapping. Look again only after a change to the page or the scene, not after a change to `game.json`.
+Before this project was packed, the menu and a race were pictured at 1440 and 390 pixels wide, in a chat's side panel, on a small phone and a phone held sideways, in rain and dry, at night and at sunset, with short and long names, and Mirage Coast and the cockpit on a desktop and a phone: no errors, nothing cut off, nothing overlapping.
 
 Keep pictures and test scripts out of the project, or in `.scratch`, which git ignores. A picture without a graphics card is dark and rough compared with what players see. Judge the layout and the colours in it, not the smoothness.
 

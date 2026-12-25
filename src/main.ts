@@ -29,6 +29,7 @@ import { clockText } from './hud/race-readout.ts';
 import { nextQualityChoice, qualityLabel, type QualityChoice } from './hud/quality-control.ts';
 import { createTouchControls } from './hud/touch-controls.ts';
 import { createControls } from './input.ts';
+import { leaveOutDarkLights, QUICK_LOOK } from './render/quick-look.ts';
 import { drawsOnProcessor, rendererName } from './render/graphics-card.ts';
 import { createQualityGovernor, observeFrame, QUALITY_TIERS, setManualLevel, START_LEVEL, tierAt } from './render/quality.ts';
 import { UNREFLECTED_LAYER } from './render/reflection.ts';
@@ -591,6 +592,7 @@ async function boot(): Promise<void> {
   function frame(now: number): void {
     const frameMs = now - lastFrame;
     lastFrame = now;
+    if (QUICK_LOOK && loads.busy) { requestAnimationFrame(frame); return; }
     const dt = Math.min(frameMs / 1000, 0.1);
     if (pause.held) {
       aim(pause.step(dt), dt);
@@ -761,6 +763,7 @@ async function boot(): Promise<void> {
       perfDue = PERF_READOUT_SECONDS;
       hud.perf(governor.fps, `${governor.auto ? 'Auto ' : ''}${tierAt(governor.level).name}`, drawn.width, drawn.height);
     }
+    if (QUICK_LOOK) leaveOutDarkLights(stage.scene);
     stage.render(dt);
     revealScene();
     framesDrawn += 1;
@@ -768,14 +771,14 @@ async function boot(): Promise<void> {
       restAtMenu();
       return;
     }
-    if (still && capture && camera.settled && !loads.busy && stillDone(framesDrawn, (now - firstFrame) / 1000)) {
+    if (still && capture && camera.settled && !loads.busy && (QUICK_LOOK || stillDone(framesDrawn, (now - firstFrame) / 1000))) {
       document.body.dataset['still'] = 'done';
       return;
     }
     requestAnimationFrame(frame);
   }
 
-  await stage.compile(stage.scene).catch((error: unknown) => console.error(error));
+  if (!QUICK_LOOK) await stage.compile(stage.scene).catch((error: unknown) => console.error(error));
   if (!drawsOnce && !onProcessor) stage.primeNextFrame();
   requestAnimationFrame(frame);
 }

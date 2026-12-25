@@ -4,6 +4,7 @@ export const REFLECTED_LAYER = 0;
 export const UNREFLECTED_LAYER = 1;
 export const WATER_LAYER = 2;
 export const MIRROR_LAYER = 5;
+export const SKY_LAYER = 7;
 export const REFLECTION_MSAA_SAMPLES = 4;
 export const COLOR_ONLY_RESOLVE: Pick<THREE.RenderTargetOptions, 'resolveDepthBuffer' | 'resolveStencilBuffer'> = { resolveDepthBuffer: false, resolveStencilBuffer: false };
 
