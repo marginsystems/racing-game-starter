@@ -70,6 +70,8 @@ jobs:
           export TOUR=0
           look dry '{"name":"Thunderstorm","tagline":"Two courses, one lap at a time","paint":"#e8102a","rain":false,"sky":"sunset","speed":1.3,"nitro":2}' 4182
           taskset -c 0 node look.mjs http://127.0.0.1:4182/ "$RUNNER_TEMP/pictures" one-processor 60 || failed=1
+          export DRIVE=1
+          look drive '{"name":"Quiet Coast","tagline":"A calm drive by the sea at sunrise","paint":"#e8102a","rain":false,"track":"mirage","sky":"sunrise","mode":"drive"}' 4183
           exit "$failed"
       - name: Change the game with the second archive
         run: |

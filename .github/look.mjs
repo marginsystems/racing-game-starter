@@ -1,8 +1,10 @@
 import { chromium } from "playwright";
 import { writeFileSync } from "node:fs";
 
-const [, , address, pictures, look, menuLimit] = process.argv;
-const tour = process.env.TOUR === "1";
+const [, , address, pictures, run, menuLimit] = process.argv;
+const drive = process.env.DRIVE === "1";
+const tour = process.env.TOUR === "1" && !drive;
+const driveScreens = ["desktop", "side-panel", "phone", "small-phone"];
 const desktop = { name: "desktop", viewport: { width: 1440, height: 900 } };
 const onlyInTheRainLook = ["side-panel", "phone-sideways", "phone-notch-sideways"];
 const screens = menuLimit ? [desktop] : [
@@ -14,9 +16,9 @@ const screens = menuLimit ? [desktop] : [
   { name: "phone-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
   { name: "phone-notch", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, notch: { top: 47, bottom: 34, left: 0, right: 0 } },
   { name: "phone-notch-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, notch: { top: 0, bottom: 21, left: 47, right: 47 } },
-].filter(({ name }) => process.env.TOUR !== "0" || !onlyInTheRainLook.includes(name));
+].filter(({ name }) => drive ? driveScreens.includes(name) : process.env.TOUR !== "0" || !onlyInTheRainLook.includes(name));
 const noNotch = { top: 0, bottom: 0, left: 0, right: 0 };
-const scenes = menuLimit ? { menu: "?mute=1" } : { loading: "?mute=1", menu: "?mute=1", race: "?mute=1&track=city&capture=drift&still=1" };
+const scenes = menuLimit ? { menu: "?mute=1" } : drive ? { loading: "?mute=1", menu: "?mute=1", driving: "?mute=1&track=mirage&capture=cruise&at=60&kmh=30" } : { loading: "?mute=1", menu: "?mute=1", race: "?mute=1&track=city&capture=drift&still=1" };
 const tourScenes = { cockpit: "?mute=1&track=city&capture=drift&still=1&view=cockpit", mirage: "?mute=1&track=mirage&capture=drift&still=1" };
 const tourScreens = ["desktop", "phone", "phone-notch"];
 const glyphs = { above: 0.15, below: 0.12 };
@@ -30,6 +32,16 @@ function coverEdges({ top, bottom, left, right }) {
     ["the notch", `top:0;bottom:0;right:0;width:${right}px`],
   ];
   for (const [name, place] of covers) document.body.insertAdjacentHTML("beforeend", `<div data-cover="${name}" style="position:fixed;${place};z-index:99;background:#18181b"></div>`);
+}
+
+function framesOnRequest() {
+  const next = window.requestAnimationFrame.bind(window), waiting = [];
+  let held = false;
+  window.requestAnimationFrame = (draw) => (held ? waiting.push(draw) : next(draw));
+  window.holdFrames = (hold) => {
+    held = hold;
+    if (!hold) waiting.splice(0).forEach((draw) => next(draw));
+  };
 }
 
 function everythingHasArrived() {
@@ -77,10 +89,19 @@ function layoutProblems({ above, below }) {
   return [...new Set(found)];
 }
 
-function controlProblems([touch, race]) {
-  const shown = (selector) => [...document.querySelectorAll(selector)].some((part) => part.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
-  const wanted = { ".quick-mute": !touch, ".quick-pause": !touch && race, ".lobby .keys": !touch && !race, ".touch-button": touch && race };
-  return Object.entries(wanted).flatMap(([selector, there]) => (shown(selector) === there ? [] : [`${selector} is ${there ? "missing" : "shown"}`]));
+function controlProblems([touch, scene, drive]) {
+  const seen = { opacityProperty: true, visibilityProperty: true };
+  const parts = (selector) => [...document.querySelectorAll(selector)];
+  const shown = (selector) => parts(selector).some((part) => part.checkVisibility(seen));
+  const menu = scene === "menu", paused = scene === "paused", moving = !menu && !paused;
+  const wanted = { ".quick-mute": !touch, ".quick-pause": !touch && moving, ".lobby .keys": !touch && menu, ".touch-button": touch && moving, ".pause": paused };
+  const onlyInARace = [".lap", ".score", ".dial .nitro", ".nitro-icon", ...(touch ? [".touch-button[data-code='Space']", ".touch-button[data-code='ShiftLeft']"] : [])];
+  const signs = drive ? parts("#hud button, #hud .keys li").filter((part) => part.checkVisibility(seen) && /nitro|drift/i.test(part.textContent)) : [];
+  return [
+    ...Object.entries(wanted).flatMap(([selector, there]) => (shown(selector) === there ? [] : [`${selector} is ${there ? "missing" : "shown"}`])),
+    ...onlyInARace.flatMap((selector) => ((parts(selector).length > 0) === !drive ? [] : [`${selector} ${drive ? "is in a drive" : "is not in a race"}`])),
+    ...signs.map((part) => `a drive says "${part.textContent}"`),
+  ];
 }
 
 for (const { name, notch = noNotch, ...screen } of screens) {
@@ -97,26 +118,37 @@ for (const { name, notch = noNotch, ...screen } of screens) {
       if (response.status() >= 400) found.push(`${response.status()} ${response.url()}`);
       else if (html && !page) found.push(`missing file ${response.url()}`);
     });
-    const loading = scene === "loading";
+    const loading = scene === "loading", driving = scene === "driving", touch = screen.hasTouch === true;
     if (loading) await page.route(/\.js$/, () => undefined);
-    const started = Date.now();
+    if (driving) await page.addInitScript(framesOnRequest);
+    let started = Date.now();
+    const look = async (shown) => {
+      if (!loading) await page.waitForFunction(everythingHasArrived, null, { polling: 200, timeout: 60_000 });
+      const picture = await page.screenshot({ timeout: 240_000 });
+      const seconds = (Date.now() - started) / 1000;
+      writeFileSync(`${pictures}/${run}-${name}-${shown}.png`, picture);
+      found.push(...await page.evaluate(layoutProblems, glyphs));
+      if (!loading) found.push(...await page.evaluate(controlProblems, [touch, shown, drive]));
+      if (loading && !(await page.evaluate(() => document.querySelector(".cover-words")?.checkVisibility({ opacityProperty: true })))) found.push("the first screen has no name");
+      if (menuLimit && seconds > Number(menuLimit)) found.push(`took ${seconds.toFixed(1)}s, more than ${menuLimit}s`);
+      console.log(`${run} ${name} ${shown} ${seconds.toFixed(1)}s: ${found.join("; ") || "nothing wrong"}`);
+      problems.push(...found.splice(0));
+      started = Date.now();
+    };
     await page.goto(address + query, { waitUntil: loading ? "commit" : "load" });
     if (loading) await page.waitForFunction(() => document.fonts.size > 0 && document.fonts.status === "loaded" && document.querySelector("#cover img:not(.waiting)")?.naturalWidth > 0, null, { timeout: 60_000 });
     await page.evaluate(coverEdges, notch);
     if (loading) await page.waitForTimeout(1_000);
-    else {
-      await page.waitForSelector('body[data-still="done"]', { timeout: 240_000 });
-      await page.waitForFunction(everythingHasArrived, null, { timeout: 60_000 });
+    else await page.waitForSelector(driving ? 'body[data-scene="shown"]' : 'body[data-still="done"]', { timeout: 240_000 });
+    if (driving) await page.evaluate(() => window.holdFrames(true));
+    await look(scene);
+    if (driving) {
+      await page.locator(touch ? ".touch-button[data-code='Escape']" : ".quick-pause").click({ timeout: 60_000 });
+      await page.evaluate(() => window.holdFrames(false));
+      await page.locator(".pause").waitFor({ timeout: 60_000 });
+      await page.evaluate(() => window.holdFrames(true));
+      await look("paused");
     }
-    const picture = await page.screenshot({ timeout: 240_000 });
-    const seconds = (Date.now() - started) / 1000;
-    writeFileSync(`${pictures}/${look}-${name}-${scene}.png`, picture);
-    found.push(...await page.evaluate(layoutProblems, glyphs));
-    if (!loading) found.push(...await page.evaluate(controlProblems, [screen.hasTouch === true, scene !== "menu"]));
-    if (loading && !(await page.evaluate(() => document.querySelector(".cover-words")?.checkVisibility({ opacityProperty: true })))) found.push("the first screen has no name");
-    if (menuLimit && seconds > Number(menuLimit)) found.push(`took ${seconds.toFixed(1)}s, more than ${menuLimit}s`);
-    console.log(`${look} ${name} ${scene} ${seconds.toFixed(1)}s: ${found.join("; ") || "nothing wrong"}`);
-    problems.push(...found);
     await browser.close();
   }
 }

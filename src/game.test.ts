@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import settings from '../game.json' with { type: 'json' };
-import { LIMITS } from '../game-settings.mjs';
+import { LIMITS, settingProblems } from '../game-settings.mjs';
 import { GAME, playOf, readSettings, settingsInPage, storageKey } from './game.ts';
 import { CAR_PAINTS, paintById } from './world/car-model.ts';
 
 test('game.json is complete, and the game takes every value in it as written', () => {
-  assert.ok(settings.name.trim().length > 0);
-  assert.ok(settings.tagline.trim().length > 0);
-  assert.match(settings.paint, /^#[0-9a-f]{6}$/i);
-  assert.deepEqual(readSettings(settings), { ...readSettings({ name: '', tagline: '', paint: '' }), ...settings });
+  assert.deepEqual(settingProblems(settings), []);
+  const read = readSettings(settings);
+  assert.deepEqual({ ...read, ...settings }, read);
 });
 
 test('the settings come from the page, and a page without them is the sample game', () => {
