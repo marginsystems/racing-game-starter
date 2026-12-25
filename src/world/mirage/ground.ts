@@ -11,6 +11,7 @@ import { surfaceMaps } from '../surfaces.ts';
 import { takesLight } from './baked.ts';
 import { finish, lampLit, type MirageUniforms } from './finish.ts';
 import { extrude, tileAt, type ProfilePoint } from './place.ts';
+import type { RoadWeather } from './road-weather.ts';
 import { ROAD_WEAR_BODY, ROAD_WEAR_PARS } from './road-wear.ts';
 import { createTileField, type Tile } from './tiles.ts';
 
@@ -35,15 +36,18 @@ export const GROUND = {
   plateEdge: [3.6, 1.5, 0.5],
   plateUnder: 0x1b1a1c,
   mirrorGain: 4.6,
+  nightGlow: [0.2, 0.17, 0.14],
   dayGain: { road: [1, 1.11, 1.08], paint: [0.72, 0.72, 0.72] },
 } as const;
+
+const DRY_GLOW = `totalEmissiveRadiance += diffuseColor.rgb * vec3(${GROUND.nightGlow.join(', ')}) * uDryGlow * (1.0 - mirageInside);`;
 
 export interface GroundView {
   readonly group: THREE.Group;
   readonly road: RoadSurface;
   readonly overlays: THREE.Object3D[];
   readonly glowing: THREE.Object3D[];
-  update(station: number, wetness: number): void;
+  update(station: number, weather: RoadWeather): void;
 }
 
 const riding = (laterals: readonly number[], lift: number) => (station: number): ProfilePoint[] =>
@@ -74,7 +78,7 @@ function planPlates(track: Track): Tile[] {
 export function buildGround(track: Track, reflection: PlanarReflection, shared: MirageUniforms): GroundView {
   const group = new THREE.Group();
   const from = STATION.shoreFrom, to = STATION.rampFrom + track.length;
-  const road = createRoadSurface(reflection, WIDTH.road / 2, WIDTH.road, GROUND.mirrorGain);
+  const road = createRoadSurface(reflection, WIDTH.road / 2, WIDTH.road, GROUND.mirrorGain), glow = { value: 0 }, lit = { ...shared, uDryGlow: glow };
   const spread = [-GROUND.edge, -11, -WIDTH.road, -7, -4.6, -2.3, 0, 2.3, 4.6, 7, WIDTH.road, 11, GROUND.edge];
   const { bridge } = GROUND, decks = [[STATION.rampFrom, STATION.rampTo - bridge.short], [STATION.spanFrom, STATION.shoreFrom]] as const;
   const strip = (start: number, end: number, laterals: readonly number[], back: number): THREE.BufferGeometry => {
@@ -85,7 +89,7 @@ export function buildGround(track: Track, reflection: PlanarReflection, shared: 
   };
   const surface = mergeGeometries([strip(from, to, spread, track.length), ...decks.map(([start, end]) => strip(start, end - bridge.short, bridge.spread, 0))]);
   const tunnel = [STATION.tunnelFrom, STATION.tunnelTo] as const;
-  const tarmac = takesLight(new THREE.Mesh(surface, lampLit(road.material, shared, 'road', tunnel, GROUND.dayGain.road, '', { pars: ROAD_WEAR_PARS, body: ROAD_WEAR_BODY })));
+  const tarmac = takesLight(new THREE.Mesh(surface, lampLit(road.material, lit, 'road', tunnel, GROUND.dayGain.road, DRY_GLOW, { pars: `uniform float uDryGlow;\n${ROAD_WEAR_PARS}`, body: ROAD_WEAR_BODY })));
   tarmac.receiveShadow = true;
   tarmac.layers.set(UNREFLECTED_LAYER);
   group.add(tarmac);
@@ -126,10 +130,11 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.54), plateLine * 0.9)
 
   return {
     group, road, overlays: [lines], glowing: [],
-    update(station, wetness) {
+    update(station, weather) {
       plates.mesh.visible = station < PLATE_WAVE.trigger + GROUND.plateHideAfter || station >= PLATE_WAVE.until;
       plates.update((tile) => tilePhase(PLATE_WAVE, station, tile.station, tile.delay));
-      road.wetness.value = wetness;
+      road.wetness.value = weather.wetness;
+      glow.value = weather.glow;
     },
   };
 }

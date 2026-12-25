@@ -17,6 +17,7 @@ import { vergeHeight } from './ground-plan.ts';
 import { createCarLamps } from './lamps.ts';
 import { buildNight } from './night.ts';
 import { lightScenery } from './probes.ts';
+import { coastRoad } from './road-weather.ts';
 import { createMirageSky } from './sky.ts';
 import { buildTunnel } from './tunnel.ts';
 import { buildWater } from './water.ts';
@@ -25,8 +26,6 @@ export const MIRAGE = {
   rainColour: [0.62, 0.65, 0.7],
   rainAmount: 0.5,
   rainDensity: 0.4,
-  dryWetness: 0,
-  wetWetness: 1,
   detail: [0.3, 1],
   fullDetail: 112,
   cityFrom: WAVES.swap.trigger - 2,
@@ -67,9 +66,10 @@ export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
       shared.uTall.value = view.viewportHeight;
       sky.setMoment(moment);
       water.update(moment.night, moment.dusk, sky.sunWay);
-      stage.reflection.enabled = night > 0;
+      const weather = coastRoad(night, view.rain);
+      stage.reflection.enabled = weather.mirrored;
       stage.reflection.height = deckHeight(station);
-      ground.update(station, lerp(MIRAGE.dryWetness, MIRAGE.wetWetness, night));
+      ground.update(station, weather);
       tunnel.update(station);
       stage.camera.getWorldDirection(ahead);
       coast.update(station, night < 1, { x: view.x, z: view.z, yaw: Math.atan2(ahead.x, ahead.z), detail: lerp(...MIRAGE.detail, Math.min(1, view.treeDetailMetres / MIRAGE.fullDetail)) });

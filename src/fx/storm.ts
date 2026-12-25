@@ -1,6 +1,8 @@
-import { clamp, lerp } from '../../sim/math.ts';
+import { clamp, damp, lerp } from '../../sim/math.ts';
 
 export const STORM = {
+  changeRate: 0.6,
+  settledWithin: 0.002,
   intervalRange: [18, 46],
   thunderDelayRange: [0.45, 1.5],
   flashDuration: 0.42,
@@ -30,6 +32,11 @@ export function createStorm(random: () => number = Math.random): StormState {
     thunderIn: -1,
     phase: random() * Math.PI * 2,
   };
+}
+
+export function stepRain(strength: number, target: number, dt: number): number {
+  const next = damp(strength, target, STORM.changeRate, dt);
+  return Math.abs(target - next) < STORM.settledWithin ? target : next;
 }
 
 export function stepStorm(storm: StormState, rainStrength: number, dt: number, random: () => number = Math.random): StormSample {

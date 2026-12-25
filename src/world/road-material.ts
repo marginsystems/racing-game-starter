@@ -2,12 +2,11 @@ import * as THREE from 'three';
 import { finiteRgb } from '../render/lens-pass.ts';
 import type { PlanarReflection } from '../render/reflection.ts';
 import { WAKE, WAKE_SHADER, WheelWake } from './wheel-wake.ts';
-import { standingWater } from './road-water.ts';
+import { roadWetness, standingWater } from './road-water.ts';
 import { surfaceMaps } from './surfaces.ts';
 
 export const ROAD = {
   tileMetres: 6,
-  dryWetness: 0.12,
   tint: 0x84888d,
   environmentIntensity: 0.58,
   noiseFootprint: [0.21, 0.68],
@@ -88,7 +87,7 @@ export interface RoadSurface {
   readonly material: THREE.MeshStandardMaterial;
   readonly wetness: THREE.IUniform<number>;
   readonly wake: WheelWake;
-  updateRain(rain: number, seconds: number): void;
+  updateRain(rain: number, seconds: number, mostWater: number): void;
 }
 
 export function createRoadSurface(reflection: PlanarReflection, laneWidth: number, edge: number, mirrorGain = 1): RoadSurface {
@@ -129,11 +128,11 @@ float peak = max(glint.r, max(glint.g, glint.b));
 reflectedLight.directSpecular /= 1.0 + max(0.0, peak - 0.42) * smoothstep(0.0, 0.65, puddle) * 2.2;`)
       .replace('#include <opaque_fragment>', `${ROAD_REFLECTION}\n#include <opaque_fragment>`);
   };
-  return { material, wetness, wake, updateRain(rain, seconds) {
+  return { material, wetness, wake, updateRain(rain, seconds, mostWater) {
     wake.step(seconds);
     const amount = Math.max(0, Math.min(1, rain));
-    wetness.value = THREE.MathUtils.lerp(ROAD.dryWetness, 1, amount);
-    retained.value = initialRain ? amount : standingWater(retained.value, amount, seconds);
+    wetness.value = roadWetness(amount);
+    retained.value = initialRain ? amount : standingWater(retained.value, amount, seconds, mostWater);
     initialRain = false;
   } };
 }

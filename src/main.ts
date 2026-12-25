@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createCar, IDLE_INPUT, moveAlongTrack, repairCar, resetToTrack, type CarInput } from '../sim/car.ts';
 import { createJumpMeter } from '../sim/mirage/jump-meter.ts';
 import { createDriftScore, dropDrift, stepDriftScore } from '../sim/drift-score.ts';
-import { clamp, damp, lerp, smoothstep, wrapAngle } from '../sim/math.ts';
+import { clamp, lerp, smoothstep, wrapAngle } from '../sim/math.ts';
 import { createRace, stepRace } from '../sim/race.ts';
 import { wheelSurface } from '../sim/track-surface.ts';
 import { buildTrack, locate, sampleAt } from '../sim/track.ts';
@@ -19,7 +19,7 @@ import { CHASE, ChaseCamera, chaseViewLabel, type ChaseView } from './camera/cha
 import { Debris } from './fx/debris.ts';
 import { debrisGround } from './fx/debris-ground.ts';
 import { burst, Particles } from './fx/particles.ts';
-import { createStorm, stepStorm, STORM } from './fx/storm.ts';
+import { createStorm, stepRain, stepStorm, STORM } from './fx/storm.ts';
 import { createPlayerExhaust, tyreSmokeDemand, VAPOUR, VAPOUR_TILE } from './fx/vehicle-vapour.ts';
 import { finishBoot, sceneRevealer } from './hud/boot-flow.ts';
 import { createCover, PICTURE_STORAGE_KEY } from './hud/cover.ts';
@@ -664,10 +664,10 @@ async function boot(): Promise<void> {
     active.carVisual.update(car, driving, wallAhead, dt, active.track.relief ? ridePose.sample(active.track, car.trackIndex, active.carVisual.root, active.carVisual.wheels, drive.ride) : drive.sampleRide(car.trackIndex, x, z, yaw));
     active.carVisual.damage.update(dt);
     active.carVisual.root.updateMatrixWorld(true);
-    rainStrength = damp(rainStrength, rainTarget, 0.6, dt);
+    rainStrength = stepRain(rainStrength, rainTarget, dt);
     const weather = stepStorm(storm, rainStrength, dt);
     const liveRain = clamp(rainStrength * weather.rainScale * active.venue.rainAmount, 0, 1.15);
-    active.venue.road.updateRain(liveRain, dt);
+    active.venue.road.updateRain(liveRain, dt, rainStrength);
     if (weather.thunder) audio.play(Math.random() < 0.5 ? 'thunder-1' : 'thunder-2', 0.38 + Math.random() * 0.3);
 
     active.sky.follow(x, z, groundHeight());
@@ -675,6 +675,7 @@ async function boot(): Promise<void> {
     const shelter = active.venue.update({
       x, z, yaw, trackIndex: car.trackIndex, viewportWidth: drawn.width, viewportHeight: drawn.height,
       treeDetailMetres: treeDetailMetres(tierAt(governor.level)),
+      rain: rainStrength,
     });
     const exposedRain = clamp(liveRain, 0, 1) * (1 - shelter);
     const roadMoisture = clamp(liveRain, 0, 1);
