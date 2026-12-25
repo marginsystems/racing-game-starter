@@ -6,6 +6,8 @@
 }
 #cover[data-place^='sunset'] { background: linear-gradient(#6d4a78, #b7768f 34%, #4a3040 50%, #2a1c28); }
 #cover[data-place='mirage'] { background: linear-gradient(#e2cda6, #cdb790 30%, #6d675c 48%, #3b3b3d); }
+#cover[data-place='mirage-sunrise'] { background: linear-gradient(#e6d3c4, #cdb3ab 30%, #857a7c 48%, #5a5058); }
+#cover[data-place='mirage-sunset'] { background: linear-gradient(#e8c79c, #d39a6d 30%, #8a6450 48%, #5c4236); }
 #cover img {
   width: 100%;
   height: 100%;

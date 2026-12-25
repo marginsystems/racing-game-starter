@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mod } from '../../../sim/math.ts';
 import { COURSE_METRES, courseHeight, roadLift, STATION, WIDTH } from '../../../sim/mirage/course.ts';
-import { PLATE_WAVE, tilePhase } from '../../../sim/mirage/world.ts';
+import { tilePhase, type Wave } from '../../../sim/mirage/world.ts';
 import type { Track } from '../../../sim/track.ts';
 import { UNREFLECTED_LAYER, type PlanarReflection } from '../../render/reflection.ts';
 import { seededRandom } from '../random.ts';
@@ -75,7 +75,7 @@ function planPlates(track: Track): Tile[] {
   return tiles;
 }
 
-export function buildGround(track: Track, reflection: PlanarReflection, shared: MirageUniforms): GroundView {
+export function buildGround(track: Track, reflection: PlanarReflection, shared: MirageUniforms, wave: Wave): GroundView {
   const group = new THREE.Group();
   const from = STATION.shoreFrom, to = STATION.rampFrom + track.length;
   const road = createRoadSurface(reflection, WIDTH.road / 2, WIDTH.road, GROUND.mirrorGain), glow = { value: 0 }, lit = { ...shared, uDryGlow: glow };
@@ -131,8 +131,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.54), plateLine * 0.9)
   return {
     group, road, overlays: [lines], glowing: [],
     update(station, weather) {
-      plates.mesh.visible = station < PLATE_WAVE.trigger + GROUND.plateHideAfter || station >= PLATE_WAVE.until;
-      plates.update((tile) => tilePhase(PLATE_WAVE, station, tile.station, tile.delay));
+      plates.mesh.visible = wave.rate > 0 && (station < wave.trigger + GROUND.plateHideAfter || station >= wave.until);
+      plates.update((tile) => tilePhase(wave, station, tile.station, tile.delay));
       road.wetness.value = weather.wetness;
       glow.value = weather.glow;
     },

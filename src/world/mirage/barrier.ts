@@ -22,6 +22,7 @@ export const BARRIER = {
   stain: [0.36, 0.27, 0.19],
   rail: { lateral: -12.5, middle: 0.62, half: 0.156, deep: 0.082, back: -0.004, step: 2, posts: 2, post: [0.11, 1.5, 0.008], blockout: [0.15, 0.32, 0.1], behind: 0.2, tube: 0.95 },
   steel: [0.62, 0.62, 0.6],
+  cut: { from: STATION.plateFrom - 22, to: 1332 },
   chevron: { every: 13, lateral: 12.62, size: [1.9, 0.92, 0.05], y: 1.62, turn: 0.62, post: [0.07, 1.5, 0.07] },
 } as const;
 
@@ -54,7 +55,9 @@ function ibeam(): THREE.BufferGeometry {
   return mergeGeometries([flange(-wide / 2), flange(wide / 2), new THREE.BoxGeometry(thick, tall, wide)]).scale(1 / wide, 1 / tall, 1 / wide);
 }
 
-export function buildBarrier(track: Track, shared: MirageUniforms): THREE.Group {
+const cutAt = (station: number): number => (station > BARRIER.cut.from && station < BARRIER.cut.to ? 1 : 0);
+
+export function buildBarrier(track: Track, shared: MirageUniforms, stays = false): THREE.Group {
   const group = new THREE.Group(), box = (): THREE.BufferGeometry => new THREE.BoxGeometry(1, 1, 1);
   const show = (mesh: THREE.Mesh): void => {
     takesLight(mesh);
@@ -63,7 +66,7 @@ export function buildBarrier(track: Track, shared: MirageUniforms): THREE.Group 
     mesh.layers.enable(WATER_LAYER);
     group.add(mesh);
   };
-  const near = { world: 'day', near: true, baked: true } as const;
+  const leaves = { world: 'day', near: true, baked: true } as const, cut = { ...leaves, world: stays ? 'both' : 'day' } as const, kept = stays ? { baked: true } : leaves;
   const { wall, pier, joint, rail, chevron } = BARRIER;
   const weathered = `vec2 wallAt = vec2(vRun, vMirage.y);
 float wallGrain = texture2D(map, vMapUv * 0.13).g, wallFine = texture2D(map, vMapUv * 0.61 + 0.3).g;
@@ -74,12 +77,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${BARRIER.stain.join(', ')}) * (0.
 diffuseColor.rgb *= 0.8 + 0.42 * wallGrain;
 diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.006, 0.02, wallJoint));`;
   const run = { declare: 'attribute vec2 aRun;\nvarying float vRun; varying float vUp;', body: 'vRun = aRun.x;\nvUp = aRun.y;' };
-  const stucco = (key: string, vertex: typeof run): THREE.MeshStandardMaterial => finish(new THREE.MeshStandardMaterial({ ...surfaceMaps('concrete', 1 / 2.2), color: new THREE.Color().setRGB(...BARRIER.plaster), roughness: 1, side: THREE.DoubleSide }), shared, key, { ...near, vertex, declare: 'varying float vRun; varying float vUp;', fragment: weathered });
+  const stucco = (key: string, vertex: typeof run): THREE.MeshStandardMaterial => finish(new THREE.MeshStandardMaterial({ ...surfaceMaps('concrete', 1 / 2.2), color: new THREE.Color().setRGB(...BARRIER.plaster), roughness: 1, side: THREE.DoubleSide }), shared, key, { ...cut, vertex, declare: 'varying float vRun; varying float vUp;', fragment: weathered });
   const profile = wallProfile();
   const wallMesh = creased(mergeGeometries(BARRIER.walls.map(([from, to]) => {
     const geometry = extrude(track, from, to, wall.step, profile), uv = geometry.getAttribute('uv'), along = new Float32Array(uv.count * 2);
     for (let i = 0; i < uv.count; i++) along.set([uv.getY(i), profile[i % profile.length]?.y ?? 0], i * 2);
     geometry.setAttribute('aRun', new THREE.BufferAttribute(along, 2));
+    if (stays) geometry.setAttribute('aCut', new THREE.Float32BufferAttribute(Array.from({ length: uv.count }, (_, i) => cutAt(uv.getY(i))), 1));
     return geometry;
   })));
   show(new THREE.Mesh(wallMesh, stucco('parapet', run)));
@@ -89,14 +93,15 @@ diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.006, 0.02, wallJoint));`;
     piers.push(tileAt(track, { station, lateral: wall.lateral, y: pier.size[1] / 2 - 0.1, size: pier.size, place: [station, station * 0.7, pier.size[0], pier.size[1]] }));
     caps.push(tileAt(track, { station, lateral: wall.lateral, y: pier.size[1] - 0.1 + pier.cap[1] / 2, size: pier.cap, place: [station, station * 0.4, pier.cap[0], pier.cap[2]] }));
   }
-  const block = finish(new THREE.MeshStandardMaterial({ ...surfaceMaps('concrete', 1 / 2.2), color: new THREE.Color().setRGB(...BARRIER.plaster), roughness: 1 }), shared, 'pier', { ...near, plates: true, fragment: 'diffuseColor.rgb *= 0.72 + 0.5 * texture2D(map, vMapUv * 0.17).g;' });
+  const block = finish(new THREE.MeshStandardMaterial({ ...surfaceMaps('concrete', 1 / 2.2), color: new THREE.Color().setRGB(...BARRIER.plaster), roughness: 1 }), shared, 'pier', { ...cut, plates: true, fragment: 'diffuseColor.rgb *= 0.72 + 0.5 * texture2D(map, vMapUv * 0.17).g;' });
   for (const tiles of [piers, caps]) {
     const field = createTileField(tiles, block, 'grow', box());
+    if (stays) field.mesh.geometry.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(tiles.map(({ station }) => cutAt(station))), 1));
     field.update(() => 1);
     show(field.mesh);
   }
 
-  const steel = (key: string, sides: THREE.Side): THREE.MeshStandardMaterial => finish(new THREE.MeshStandardMaterial({ ...surfaceMaps('guardrail', 1 / 1.4), color: new THREE.Color().setRGB(...BARRIER.steel), metalness: 0.72, roughness: 0.62, side: sides }), shared, key, near);
+  const steel = (key: string, sides: THREE.Side): THREE.MeshStandardMaterial => finish(new THREE.MeshStandardMaterial({ ...surfaceMaps('guardrail', 1 / 1.4), color: new THREE.Color().setRGB(...BARRIER.steel), metalness: 0.72, roughness: 0.62, side: sides }), shared, key, kept);
   const beam = mergeGeometries(BARRIER.rails.map(([from, to]) => extrude(track, from, to, rail.step, beamProfile())));
   show(new THREE.Mesh(beam, steel('rail', THREE.DoubleSide)));
   const posts: Tile[] = [], blocks: Tile[] = [];

@@ -16,6 +16,7 @@ export const GLIMMER = {
   metres: 1.3,
   least: 1.5,
   most: 9,
+  fades: { passing: [14, 60], held: [130, 280] },
 } as const;
 
 export interface GlimmerView {
@@ -43,7 +44,7 @@ export function planGlimmer(track: Track): { readonly places: Triple[]; readonly
   return { places, tones };
 }
 
-const VERTEX = `attribute vec3 aTone;
+const vertex = ([gone, full]: readonly [number, number]): string => `attribute vec3 aTone;
 varying vec3 vTone;
 varying float vFade;
 uniform float uHeight;
@@ -52,7 +53,7 @@ void main(){
   vec4 seen = modelViewMatrix * vec4(position, 1.0);
   float size = ${GLIMMER.metres.toFixed(2)} * uHeight * projectionMatrix[1][1] * 0.5 / max(-seen.z, 0.1);
   gl_PointSize = clamp(size, ${GLIMMER.least.toFixed(1)}, ${GLIMMER.most.toFixed(1)});
-  vFade = min(1.0, max(size, 0.32) / ${GLIMMER.least.toFixed(1)}) * smoothstep(14.0, 60.0, -seen.z);
+  vFade = min(1.0, max(size, 0.32) / ${GLIMMER.least.toFixed(1)}) * smoothstep(${gone.toFixed(1)}, ${full.toFixed(1)}, -seen.z);
   gl_Position = projectionMatrix * seen;
 }`;
 
@@ -64,12 +65,12 @@ void main(){
   gl_FragColor = vec4(vTone * ${GLIMMER.gain.toFixed(2)} * vFade * uNight * (1.0 - smoothstep(0.35, 1.0, away)), 1.0);
 }`;
 
-export function buildGlimmer(track: Track, height: () => number): GlimmerView {
+export function buildGlimmer(track: Track, height: () => number, held = false): GlimmerView {
   const plan = planGlimmer(track), geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(plan.places.flat(), 3));
   geometry.setAttribute('aTone', new THREE.Float32BufferAttribute(plan.tones.flatMap((tone) => [...(GLIMMER.tones[tone] ?? GLIMMER.tones[0])]), 3));
   const uniforms = { uNight: { value: 0 }, uHeight: { value: 720 } };
-  const points = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+  const points = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: vertex(held ? GLIMMER.fades.held : GLIMMER.fades.passing), fragmentShader: FRAGMENT, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
   points.frustumCulled = false;
   points.layers.set(UNREFLECTED_LAYER);
   points.layers.enable(WATER_LAYER);

@@ -53,7 +53,7 @@ function material(level: Level, assets: TownAssets, shared: MirageUniforms): THR
     open: TOWN.open,
     uniforms: { tTownMask: { value: assets.mask } },
     vertex: { declare: 'attribute vec4 aPaint;\nattribute vec4 color;\nvarying vec4 vPaint;\nvarying vec4 vTone;', body: 'vPaint = aPaint;\nvTone = color;' },
-    declare: 'varying vec4 vPaint;\nvarying vec4 vTone;\nuniform sampler2D tTownMask;',
+    declare: 'varying vec4 vPaint;\nvarying vec4 vTone;\nuniform sampler2D tTownMask; uniform float uDuskWindows;',
     fragment: `vec4 townTone = ${near ? 'vTone' : 'vec4(texture2D(tTownMask, vMapUv).rgb, 1.0)'};
 vec3 townPaint = mix(vPaint.rgb, vec3(dot(vPaint.rgb, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.08, 1.0, 0.9), ${TOWN.faded});
 diffuseColor.rgb *= mix(vec3(1.0), townPaint, townTone.r) * mix(0.42, 1.0, townTone.g) * ${TOWN.gain.toFixed(3)};
@@ -63,7 +63,7 @@ if (uTurn > 0.0 || uDusk > 0.0) {
   vec3 paneCell = floor(vMirage / vec3(1.9, 3.1, 1.9));
   float paneWho = shardHash(paneCell.xz + paneCell.y * 5.3 + vPaint.a * 41.0);
   vec3 paneGlow = mix(${triple(lit.warm)}, ${triple(lit.pale)}, fract(paneWho * 17.3)) * (0.35 + fract(paneWho * 41.7)) * step(1.0 - ${lit.share.toFixed(2)}, paneWho);
-  totalEmissiveRadiance += (paneGlow * townTone.b * ${lit.bright.toFixed(2)} + diffuseColor.rgb * ${triple(lit.wash)}) * max(uTurn, uDusk * 0.55);
+  totalEmissiveRadiance += (paneGlow * townTone.b * ${lit.bright.toFixed(2)} + diffuseColor.rgb * ${triple(lit.wash)}) * max(uTurn, uDusk * uDuskWindows);
 }`,
   });
 }

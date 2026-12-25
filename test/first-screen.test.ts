@@ -9,7 +9,14 @@ test('the picture shows the car in the nearest colour, in the place the game sta
     [{ paint: '#d8dde3' }, 'share/city-white.jpg'],
     [{ paint: '#ff0000', track: 'city', sky: 'night' }, 'share/city-red.jpg'],
     [{ paint: '#8b0000', sky: 'sunset' }, 'share/sunset-red.jpg'],
-    [{ paint: '#00e5ff', track: 'mirage', sky: 'sunset' }, 'share/mirage-teal.jpg'],
+    [{ paint: '#00e5ff', track: 'mirage' }, 'share/mirage-teal.jpg'],
+    [{ paint: '#00e5ff', track: 'mirage', sky: 'day-to-night' }, 'share/mirage-teal.jpg'],
+    [{ paint: '#00e5ff', track: 'mirage', sky: 'day' }, 'share/mirage-teal.jpg'],
+    [{ paint: '#00e5ff', track: 'mirage', sky: 'sunrise' }, 'share/mirage-sunrise-teal.jpg'],
+    [{ paint: '#00e5ff', track: 'mirage', sky: 'sunset' }, 'share/mirage-sunset-teal.jpg'],
+    [{ paint: '#00e5ff', track: 'mirage', sky: 'night' }, 'share/mirage-night-teal.jpg'],
+    [{ paint: '#8b0000', sky: 'sunrise' }, 'share/sunset-red.jpg'],
+    [{ paint: '#8b0000', sky: 'day-to-night' }, 'share/city-red.jpg'],
     [{ paint: '#0a1a80' }, 'share/city-blue.jpg'],
     [{ paint: '#39ff14' }, 'share/city-green.jpg'],
     [{ paint: '#FFD700' }, 'share/city-yellow.jpg'],
@@ -21,11 +28,13 @@ test('the picture shows the car in the nearest colour, in the place the game sta
   ] as const) assert.equal(pictureFor(settings), picture, settings.paint);
 });
 
-test('a dry game has a picture of a dry road, and the coast starts dry either way', () => {
+test('a dry game has a picture of a dry road, and by day the coast is dry either way', () => {
   for (const [start, dry, wet] of [
     [{ track: 'city', sky: 'night' }, 'share/city-dry-red.jpg', 'share/city-red.jpg'],
     [{ track: 'city', sky: 'sunset' }, 'share/sunset-dry-red.jpg', 'share/sunset-red.jpg'],
-    [{ track: 'mirage', sky: 'sunset' }, 'share/mirage-red.jpg', 'share/mirage-red.jpg'],
+    [{ track: 'mirage' }, 'share/mirage-red.jpg', 'share/mirage-red.jpg'],
+    [{ track: 'mirage', sky: 'sunrise' }, 'share/mirage-sunrise-red.jpg', 'share/mirage-sunrise-red.jpg'],
+    [{ track: 'mirage', sky: 'night' }, 'share/mirage-night-dry-red.jpg', 'share/mirage-night-red.jpg'],
   ] as const) {
     const settings = { paint: '#e8102a', ...start };
     assert.deepEqual([pictureFor({ ...settings, rain: false }), pictureFor({ ...settings, rain: true }), pictureFor(settings)], [dry, wet, wet]);

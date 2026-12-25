@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mod, smoothstep } from '../../../sim/math.ts';
 import { deckHeight, roadLift, STATION } from '../../../sim/mirage/course.ts';
-import { nightShare, tilePhase, tunnelShelter, WAVES } from '../../../sim/mirage/world.ts';
+import { coastTime, tilePhase, type CoastTime } from '../../../sim/mirage/world.ts';
 import { frameAlong, type Track } from '../../../sim/track.ts';
 import { BRIDGE } from './bridge-plan.ts';
 import { LAMPS } from './finish.ts';
@@ -27,17 +27,18 @@ export interface LampSpot {
   readonly colour: readonly [number, number, number];
 }
 
-export function lampNear(station: number, which: 0 | 1): LampSpot {
+const LAP = coastTime('day-to-night');
+
+export function lampNear(station: number, which: 0 | 1, time: CoastTime = LAP): LampSpot {
   const place = (from: number, every: number): { at: number; share: number } => {
     const row = Math.floor((station - from) / every), share = (station - from) / every - row;
     return { at: from + (row + which) * every, share: which === 0 ? 1 - share : share };
   };
-  const sheltered = tunnelShelter(station);
+  const { shelter: sheltered, night: dark } = time.at(station);
   if (sheltered > 0) {
-    const { tunnel } = CAR_LAMPS, { at, share } = place(LAMPS.spacing / 2, LAMPS.spacing), turned = tilePhase(WAVES.tunnel, station, at), [r, g, b] = tunnel.sodium, [wr, wg, wb] = tunnel.white;
+    const { tunnel } = CAR_LAMPS, { at, share } = place(LAMPS.spacing / 2, LAMPS.spacing), turned = tilePhase(time.waves.tunnel, station, at), [r, g, b] = tunnel.sodium, [wr, wg, wb] = tunnel.white;
     return { station: at, lateral: 0, y: tunnel.lift, power: tunnel.power * sheltered * share, colour: [r + (wr - r) * turned, g + (wg - g) * turned, b + (wb - b) * turned] };
   }
-  const dark = nightShare(station);
   if (station < CAR_LAMPS.street.until) {
     const { street } = CAR_LAMPS, { at, share } = place(LAMPS.streetFrom, LAMPS.streetSpacing);
     return { station: at, lateral: street.lateral, y: street.lift, power: street.power * share * dark * (1 - smoothstep(street.until - street.fade, street.until, station)), colour: street.colour };
@@ -46,14 +47,14 @@ export function lampNear(station: number, which: 0 | 1): LampSpot {
   return { station: at, lateral: 0, y: deckHeight(at) + BRIDGE.lamps.height, power: bridge.power * share * dark * smoothstep(bridge.from, bridge.full, station) * (1 - smoothstep(...bridge.dark, station)), colour: bridge.colour };
 }
 
-export function createCarLamps(track: Track): CarLamps {
+export function createCarLamps(track: Track, time: CoastTime): CarLamps {
   const group = new THREE.Group(), lamps = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, CAR_LAMPS.range, CAR_LAMPS.decay)), spot = { x: 0, z: 0, tx: 0, tz: 1, nx: 1, nz: 0 };
   group.add(...lamps);
   return {
     group,
     update(station) {
       lamps.forEach((lamp, i) => {
-        const near = lampNear(station, i === 0 ? 0 : 1);
+        const near = lampNear(station, i === 0 ? 0 : 1, time);
         frameAlong(track, mod(near.station, track.length), spot);
         lamp.position.set(spot.x + spot.nx * near.lateral, near.y + roadLift(mod(near.station, track.length)), spot.z + spot.nz * near.lateral);
         lamp.intensity = near.power;

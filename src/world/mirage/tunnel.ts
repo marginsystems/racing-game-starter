@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STATION } from '../../../sim/mirage/course.ts';
-import { tilePhase, WAVES } from '../../../sim/mirage/world.ts';
+import { tilePhase, type Wave } from '../../../sim/mirage/world.ts';
 import { frameAlong, type Track } from '../../../sim/track.ts';
 import { seededRandom } from '../random.ts';
 import { surfaceMaps, surfaceUrl, tiledTexture } from '../surfaces.ts';
@@ -103,7 +103,7 @@ export interface TunnelView {
 
 const glow = (colour: readonly [number, number, number]): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...colour), fog: false });
 
-export function buildTunnel(track: Track, shared: MirageUniforms): TunnelView {
+export function buildTunnel(track: Track, shared: MirageUniforms, wave: Wave): TunnelView {
   const group = new THREE.Group();
   const { tunnelFrom, tunnelTo } = STATION;
   const plan = planPanels(track);
@@ -189,7 +189,6 @@ diffuseColor.rgb *= 1.0 - ${TUNNEL.liningRib.shade} * (1.0 - smoothstep(${TUNNEL
   group.add(fans.mesh);
 
   for (const field of [reflectors, signs, fans]) field.update(() => 1);
-  const wave = WAVES.tunnel;
   return {
     group,
     glowing: lights.map((field) => field.mesh),

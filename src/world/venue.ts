@@ -3,7 +3,8 @@ import type { Fixtures } from '../../sim/coastline/fixtures.ts';
 import { MIRAGE_COAST } from '../../sim/mirage/course.ts';
 import { MIDNIGHT_LOOP, type Track, type TrackLayout } from '../../sim/track.ts';
 import type { ChaseView } from '../camera/chase-camera.ts';
-import { GAME, storageKey, type TrackName } from '../game.ts';
+import type { TrackName } from '../../game-settings.mjs';
+import { GAME, storageKey } from '../game.ts';
 import type { Sky } from '../render/sky.ts';
 import type { RoadSurface } from './road-material.ts';
 

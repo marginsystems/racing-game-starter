@@ -1,7 +1,7 @@
 export interface PictureSettings {
   readonly paint: string;
   readonly track?: string;
-  readonly sky?: string;
+  readonly sky?: string | undefined;
   readonly rain?: boolean;
 }
 

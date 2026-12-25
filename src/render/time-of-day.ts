@@ -1,4 +1,4 @@
-import type { SkyName } from '../game.ts';
+import type { CityLight } from '../../game-settings.mjs';
 import type { GradeLook, GradeTint } from './world-grade.ts';
 
 export interface TimeOfDay {
@@ -25,7 +25,7 @@ export interface TimeOfDay {
   readonly look: GradeLook;
 }
 
-export const TIMES_OF_DAY: Readonly<Record<SkyName, TimeOfDay>> = {
+export const TIMES_OF_DAY: Readonly<Record<CityLight, TimeOfDay>> = {
   night: {
     sun: { direction: [0.35, 0.5, -0.8], colour: 0xc9d4ec, intensity: 1.5, disc: [1.5, 1.6, 1.85], discRadians: 0.032, halo: [0.15, 0.164, 0.2], haloFalloff: 9 },
     zenith: [0.004, 0.006, 0.013],

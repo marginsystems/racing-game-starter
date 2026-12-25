@@ -2,6 +2,7 @@ import { lstat, readdir, readFile, utimes, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PICTURE_COLOURS, pictureColour, pictureFor, picturePlace, titleOf } from './first-screen.mjs';
+import { settingNotes, settingProblems } from './game-settings.mjs';
 
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -30,6 +31,8 @@ const PLACES = [
 ];
 
 export function applySettings(page, settings) {
+  const problems = settingProblems(settings);
+  if (problems.length > 0) throw new Error(problems.join('\n'));
   return PLACES.reduce((html, [place, write]) => {
     if (!place.test(html)) throw new Error(`The page has no place for the game settings: ${place.source}`);
     return html.replace(place, () => write(settings));
@@ -52,12 +55,18 @@ async function writeSettings(project) {
   const beforeLooking = new Date();
   const page = join(project, 'dist', 'index.html');
   const settings = JSON.parse(await readFile(join(project, 'game.json'), 'utf8'));
+  const problems = settingProblems(settings);
+  if (problems.length > 0) {
+    console.error([...problems, 'Nothing was changed.'].join('\n'));
+    process.exitCode = 1;
+    return;
+  }
   const [html, sources, built] = await Promise.all([readFile(page, 'utf8'), timesIn(project, NOT_A_SOURCE), timesIn(join(project, 'dist'))]);
   const files = built.filter((entry) => !entry.folder);
   const oldest = Math.min(...files.map(({ time }) => time));
   await writeFile(page, applySettings(html, settings));
   if (sources.every(({ time }) => time <= oldest)) await Promise.all(files.map(({ path }) => utimes(path, beforeLooking, beforeLooking)));
-  console.log(`dist/index.html is now "${settings.name}"`);
+  console.log([`dist/index.html is now "${settings.name}"`, ...settingNotes(settings)].join('\n'));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await writeSettings(dirname(fileURLToPath(import.meta.url)));

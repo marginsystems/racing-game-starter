@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildTrack, MIDNIGHT_LOOP } from '../../sim/track.ts';
+import { lightOn } from '../../game-settings.mjs';
 import { GAME } from '../game.ts';
 import { createCitySky } from '../render/city-sky.ts';
 import type { Stage } from '../render/stage.ts';
@@ -21,7 +22,7 @@ export const CITY = {
 
 export function buildCityVenue(stage: Stage, shown: boolean): Venue {
   const track = buildTrack(MIDNIGHT_LOOP);
-  const time = TIMES_OF_DAY[GAME.sky];
+  const time = TIMES_OF_DAY[lightOn('city', GAME.sky)];
   const sky = createCitySky(stage.scene, stage.renderer, time, shown);
   const meshes = buildTrackMeshes(track, stage.reflection);
   const scenery = buildScenery(track);

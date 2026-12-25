@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STATION, WIDTH } from '../../../sim/mirage/course.ts';
-import { nightPhase } from '../../../sim/mirage/world.ts';
+import { nightPhase, type Waves } from '../../../sim/mirage/world.ts';
 import { railOffset } from '../../../sim/relief.ts';
 import { sampleAt, type Track } from '../../../sim/track.ts';
 import { UNREFLECTED_LAYER, WATER_LAYER } from '../../render/reflection.ts';
@@ -61,7 +61,7 @@ function barrierTiles(track: Track): { readonly walls: Tile[]; readonly rails: T
   return { walls, rails, strips };
 }
 
-export function buildNight(track: Track, shared: MirageUniforms): NightView {
+export function buildNight(track: Track, shared: MirageUniforms, waves: Waves): NightView {
   const group = new THREE.Group(), glowing: THREE.Object3D[] = [], fields: TileField[] = [], random = seededRandom(88);
   const box = (): THREE.BufferGeometry => new THREE.BoxGeometry(1, 1, 1);
   const field = (tiles: readonly Tile[], material: THREE.Material, geometry: THREE.BufferGeometry = box(), shines = false): TileField => {
@@ -147,7 +147,7 @@ export function buildNight(track: Track, shared: MirageUniforms): NightView {
       group.visible = visible;
       if (!visible) return;
       beacons.visible = shared.uTurn.value >= 1;
-      for (const made of fields) made.update((tile) => nightPhase(station, tile.station, tile.delay));
+      for (const made of fields) made.update((tile) => nightPhase(station, tile.station, tile.delay, waves));
     },
   };
 }

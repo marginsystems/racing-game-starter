@@ -4,7 +4,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 
 ## Commands
 
-- `npm run settings`: writes `game.json` into the built page, `dist/index.html`. Under a second, and needs no packages. The packed game comes built. In a fresh clone there is no `dist` yet: run `npm run build` once first.
+- `npm run settings`: writes `game.json` into the built page, `dist/index.html`. Under a second, and needs no packages. A value that a setting does not take stops it: the line names the setting and the values it takes, and the page stays as it was. When the city cannot show the chosen light, it prints one line that says what the player gets instead: pass that on. The packed game comes built. In a fresh clone there is no `dist` yet: run `npm run build` once first.
 - `npm run build`: checks the types, then writes the site to `dist`. About 10 seconds. If `node_modules` is missing, run `npm ci` first.
 - `npm test`: every test, about a minute on a small machine. Run it after changing code in `sim/` or `src/`.
 - A change to `game.json` alone needs no new build and no tests once there is a `dist`: run `npm run settings`. In Mergestorm, then publish it.
@@ -17,18 +17,32 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 
 | Asked for | Change |
 | --- | --- |
-| Another name or line under it | `name`, `tagline`. The name is also the page title and the lettering on the liveries. |
+| Another name or line under it | `name`, `tagline`. The name is also the page title, a sign and the banner over the road in the city, and the lettering on the back of the four liveries. A car in a plain paint does not carry it. Every car has STRADA in raised letters between the rear lamps: that is part of the model. |
 | Another car colour | `paint`, a hex colour such as `"#e8102a"` |
 | Dry road | `"rain": false` |
-| Another place | `"track": "mirage"`, a coast road that goes from day to night. `"city"` is the wet city at night. Both stay in the menu; this is the one that opens first. |
+| Another place | `"track": "mirage"`, a coast road by the sea. `"city"` is a city. Both stay in the menu; this is the one that opens first. |
 | A faster or slower car | `speed`, from 0.7 to 1.5. 1 is stock, 1.3 is 30% more top speed and power. The speed dial grows with it. |
 | More or less nitro | `nitro`, from 0.5 to 8. A full tank lasts that many times as long. It also pushes harder and fills faster: twice as much at 4. |
-| Sunset instead of night | `"sky": "sunset"`, for the city. The other value is `"night"`. |
+| Another time of day | `sky`: `"sunrise"`, `"day"`, `"sunset"`, `"night"` or `"day-to-night"`. It holds on both courses, for the whole lap. |
 
-"Make it faster, more nitro, sunset instead of night" is `"speed": 1.3, "nitro": 4, "sky": "sunset"`, and `"rain": false` if the road should be dry.
+What each `sky` shows:
 
-- Other sky colours, or a new time of day: `src/render/time-of-day.ts`. Each entry of `TIMES_OF_DAY` holds the sun, the sky from top to horizon, the glow, the clouds, the fog and the picture's colours. For a new one, add its name to `SKY_NAMES` in `src/game.ts` and an entry to `TIMES_OF_DAY`.
-- `sky` sets Midnight Loop. Mirage Coast changes from day to dusk to night along the lap: its colours are `DAY`, `DUSK` and `NIGHT` in `src/world/mirage/sky.ts`, and `TURN` in `sim/mirage/world.ts` says where on the lap each one starts.
+| `sky` | Coast road | City |
+| --- | --- | --- |
+| `"sunrise"` | low sun, pale and cool | sunset, the nearest light the city has |
+| `"day"` | afternoon sun | sunset, the nearest light the city has |
+| `"sunset"` | low sun, warm | sunset |
+| `"night"` | night, with the lit city along the road | night |
+| `"day-to-night"` | day, dusk in the tunnel, night in the city and on the bridge, then day again | night |
+| left out | day to night, as above | night |
+
+The city's light is baked at night, so it has no day. On the coast it rains only at night: by day the road there is dry whatever `rain` says. Leave `sky` out when nobody asked for a time of day: with `"night"` the coast is dark for the whole lap.
+
+"Make it faster, more nitro, sunset instead of night" is `"speed": 1.3, "nitro": 4, "sky": "sunset"`, and `"rain": false` if the road should be dry. "A quiet road by the sea at sunrise" is `"track": "mirage", "sky": "sunrise"`.
+
+- Other sky colours in the city: `src/render/time-of-day.ts`. Each entry of `TIMES_OF_DAY` holds the sun, the sky from top to horizon, the glow, the clouds, the fog and the picture's colours.
+- Other sky colours on the coast: `DAY` and `NIGHT` in `src/world/mirage/sky.ts`, and `LOW_SUN` in `src/world/mirage/low-sun.ts` for sunrise and sunset. Keep the direction of each sun: the shadows are baked for it. `TURN` in `sim/mirage/world.ts` says where the lap from day to night changes.
+- A new word for `sky`, or a new setting: `game-settings.mjs`. It holds the names, the limits and which light each course shows.
 - How the car drives beyond speed and nitro (grip, drift, braking, steering): `STOCK_CAR` in `sim/coastline/garage.ts`.
 - A paint: add a line to `STOCK_PAINTS` in `src/world/car-model.ts`. It appears in the lobby by itself.
 - A livery: add its name to `LIVERY_IDS` and an entry to `LIVERIES` in `src/world/car-livery.ts` (copy one, change its `inks`), then a line with `livery` to `STOCK_PAINTS`. The words and signs on the cars are drawn in `src/world/car-marks.ts`.
@@ -41,7 +55,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
   - `track.ts`: Midnight Loop, and what every course is made of. `mirage/`: Mirage Coast, its hills, its jump and its day.
   - `race.ts`: laps and lap times. `drift-score.ts`: drift points and combos (`DRIFT_SCORE`).
 - `src/main.ts`: starts the game and runs each frame. `src/race-scene.ts` loads the courses, the car and the cockpit.
-- `src/input.ts`: keyboard and gamepad. `src/hud/touch-controls.ts`: the phone buttons. `src/hud/quick-buttons.ts`: mute and pause at the top right on every other screen. The keys shown in the menu and at the start of a race are in `src/hud/controls-list.ts`.
+- `src/input.ts`: keyboard and gamepad. `src/hud/touch-controls.ts`: the phone buttons. `src/hud/quick-buttons.ts`: mute and pause at the top right of a race with a keyboard. A phone has no mute button there or in the menu: it is under Pause, Settings in a race and under Settings in the menu. The keys shown in the menu and at the start of a race are in `src/hud/controls-list.ts`.
 - `src/hud/hud.ts`: everything on screen. `lobby.ts` is the menu, `speed-cluster.ts` the dial, `race-readout.ts` the times, `settings-panel.ts` the settings. The styles are in `src/styles/`: `tokens.css` (colours and sizes), `menu.css`, `hud.css` and `drive.css`, `touch.css`. Keep everything at the bottom above `--floor`: a Mergestorm preview puts a 32 pixel bar over the bottom of the page. On phones, place everything at the top from `--ceiling`, which stays below the notch.
 - `src/world/car-model.ts`: the car, its paints and lights. `src/world/cockpit.ts`: the dials and mirrors inside. `src/world/skyline.ts`, `scenery.ts`, `trees.ts`: the city.
 - `src/camera/chase-camera.ts`: the cameras. `menu-view.ts` keeps the car clear of the menu on every screen, and `cabin-view.ts` is the driver's seat. `src/fx/`: rain, smoke, skid marks, sparks. `src/audio/`: sounds and the radio.
@@ -51,7 +65,7 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 ## How to check a change
 
 - A setting in `game.json`: run `npm run settings` and publish it. No test needs a change: `src/game.test.ts` only checks that every value is there and can be used.
-- The first screen, while the game loads, is a picture with the name on it. It is in `index.html` and `src/styles/cover.css`, and `src/hud/cover.ts` fades it into the menu. A shared link shows the same picture. The pictures are in `public/share/`, one for each car colour and place, and for the city one with a wet and one with a dry road; `first-screen.mjs` holds the rule and `npm run settings` applies it. After a change to how the game looks, put your own 1200 × 630 picture in `public/`, name it in the `og:image` tag and in `<div id="cover" hidden><img src="..." alt="" /></div>` of `index.html`, and drop the lines for `og:image` and `cover` from `PLACES` in `settings.mjs`.
+- The first screen, while the game loads, is a picture with the name on it. It is in `index.html` and `src/styles/cover.css`, and `src/hud/cover.ts` fades it into the menu. A shared link shows the same picture. The pictures are in `public/share/`, one for each car colour, place and light, and where it can rain one with a wet and one with a dry road; `first-screen.mjs` holds the rule and `npm run settings` applies it. After a change to how the game looks, put your own 1200 × 630 picture in `public/`, name it in the `og:image` tag and in `<div id="cover" hidden><img src="..." alt="" /></div>` of `index.html`, and drop the lines for `og:image` and `cover` from `PLACES` in `settings.mjs`.
 - Code: `npm run typecheck`, then the test file beside the file you changed, for example `node --test src/hud/lobby.test.ts`. `npm test` runs everything.
 - The stock car's own numbers (`STOCK_CAR` in `sim/coastline/garage.ts`, `CAR` in `sim/coastline/drive.ts`) are pinned by the recorded drives in `sim/coastline/race.test.ts`. If you change that car on purpose, expect those to fail. Most are stored as a checksum: a failing test prints the new value as `actual`, so copy it over the old one.
 

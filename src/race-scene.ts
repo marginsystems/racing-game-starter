@@ -1,7 +1,10 @@
+import { lightOn } from '../game-settings.mjs';
+import { coastTime } from '../sim/mirage/world.ts';
 import type { Track } from '../sim/track.ts';
 import type { Particles } from './fx/particles.ts';
 import { createRain } from './fx/rain.ts';
 import { SkidMarks } from './fx/skid-marks.ts';
+import { GAME } from './game.ts';
 import { UNREFLECTED_LAYER } from './render/reflection.ts';
 import type { Sky } from './render/sky.ts';
 import type { Stage } from './render/stage.ts';
@@ -44,7 +47,7 @@ const BUILDERS: Readonly<Record<VenueId, () => Promise<(stage: Stage, shown: boo
   mirage: async () => {
     const { prepareMirage } = await import('./world/mirage/assets.ts'), loading = prepareMirage(), { buildMirageVenue } = await import('./world/mirage/venue.ts');
     await loading;
-    return buildMirageVenue;
+    return (stage, shown) => buildMirageVenue(stage, shown, coastTime(lightOn('mirage', GAME.sky)));
   },
 };
 

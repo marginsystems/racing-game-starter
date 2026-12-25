@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STATION } from './course.ts';
-import { duskShare, nightPhase, nightShare, PLATE_WAVE, tilePhase, TURN, tunnelShelter, WAVES, worldAt } from './world.ts';
+import { SKY_NAMES } from '../../game-settings.mjs';
+import { coastTime, duskShare, nightPhase, nightShare, PLATE_WAVE, tilePhase, TURN, tunnelShelter, WAVES, worldAt } from './world.ts';
 
 test('the lap starts and ends in the same daylight', () => {
-  assert.deepEqual(worldAt(0), { station: 0, night: 0, dusk: 0, shelter: 0 });
+  assert.deepEqual(worldAt(0), { station: 0, night: 0, dusk: 0, shelter: 0, gallery: 0 });
   assert.deepEqual({ ...worldAt(2590), station: 0 }, worldAt(0));
 });
 
@@ -72,4 +73,32 @@ test('no part of the world jumps between two metres of road', () => {
     for (const part of ['night', 'dusk', 'shelter'] as const) assert.ok(Math.abs(now[part] - last[part]) < 0.05, `${part} at ${station}`);
     last = now;
   }
+});
+
+test('a chosen light holds for the whole lap, and nothing turns on the way', () => {
+  for (const light of SKY_NAMES.filter((name) => name !== 'day-to-night')) {
+    const time = coastTime(light), start = time.at(0), city = light === 'night' ? 1 : 0;
+    assert.deepEqual([time.changes, time.city], [false, light === 'night']);
+    for (let station = 0; station < 2595; station += 5) {
+      const now = time.at(station);
+      assert.deepEqual([now.night, now.dusk, now.gallery], [start.night, start.dusk, 0], `${light} at ${station}`);
+      assert.equal(now.shelter, tunnelShelter(station));
+      for (let tile = 0; tile < 2595; tile += 40) {
+        assert.equal(nightPhase(station, tile, 20, time.waves), city, `${light}: ${tile} seen from ${station}`);
+        assert.equal(tilePhase(time.waves.tunnel, station, tile), 0);
+        assert.equal(tilePhase(time.waves.plates, station, tile), 0);
+      }
+    }
+  }
+  assert.deepEqual(['sunrise', 'day', 'sunset', 'night'].map((light) => { const { night, dusk } = coastTime(light as 'day').at(500); return [night, dusk]; }), [[0, 1], [0, 0], [0, 1], [1, 0]]);
+});
+
+test('the lap from day to night is the one the coast always had', () => {
+  const time = coastTime('day-to-night');
+  assert.deepEqual([time.changes, time.city], [true, true]);
+  for (let station = 0; station < 2595; station += 15) {
+    assert.deepEqual(time.at(station), worldAt(station));
+    for (let tile = 0; tile < 2595; tile += 90) assert.equal(nightPhase(station, tile, 20, time.waves), nightPhase(station, tile, 20));
+  }
+  assert.deepEqual([time.waves.tunnel, time.waves.plates], [WAVES.tunnel, PLATE_WAVE]);
 });

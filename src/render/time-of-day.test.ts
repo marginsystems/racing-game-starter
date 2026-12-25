@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SKY_NAMES } from '../game.ts';
+import { lightOn, SKY_NAMES } from '../../game-settings.mjs';
 import { TIMES_OF_DAY } from './time-of-day.ts';
 
-test('every sky that game.json can name has its own light', () => {
-  assert.deepEqual(Object.keys(TIMES_OF_DAY).sort(), [...SKY_NAMES].sort());
+test('every light the city can have is built, and nothing else', () => {
+  assert.deepEqual(Object.keys(TIMES_OF_DAY).sort(), [...new Set([undefined, ...SKY_NAMES].map((sky) => lightOn('city', sky)))].sort());
   for (const time of Object.values(TIMES_OF_DAY)) {
     assert.ok(time.sun.direction[1] > 0, 'the sun or the moon stands above the horizon');
     assert.ok(time.exposure > 0 && time.fog.density > 0 && time.fill.intensity > 0);

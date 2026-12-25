@@ -3,6 +3,7 @@ import { clamp, lerp, smoothstep } from '../../../sim/math.ts';
 import type { Track } from '../../../sim/track.ts';
 import { UNREFLECTED_LAYER, type PlanarReflection } from '../../render/reflection.ts';
 import { seededRandom } from '../random.ts';
+import type { WaterMood } from './low-sun.ts';
 import { coarseLocator, groundAt, inHeadland, LAND, overWater } from './ground-plan.ts';
 
 export const WATER = {
@@ -25,16 +26,8 @@ export const WATER = {
   mips: [1.1, 2.6],
 } as const;
 
-export interface WaterMood {
-  readonly deep: readonly [number, number, number];
-  readonly shallow: readonly [number, number, number];
-  readonly foam: readonly [number, number, number];
-  readonly sun: readonly [number, number, number];
-}
-
 export const WATER_MOODS = {
   day: { deep: [0.012, 0.06, 0.082], shallow: [0.05, 0.2, 0.19], foam: [0.62, 0.6, 0.55], sun: [3, 2.6, 2] },
-  dusk: { deep: [0.018, 0.034, 0.046], shallow: [0.06, 0.09, 0.09], foam: [0.42, 0.33, 0.27], sun: [3.4, 1.9, 0.9] },
   night: { deep: [0.0022, 0.005, 0.0095], shallow: [0.004, 0.009, 0.013], foam: [0.035, 0.042, 0.052], sun: [0.05, 0.06, 0.08] },
 } as const satisfies Record<string, WaterMood>;
 
@@ -166,7 +159,7 @@ export interface WaterView {
   update(night: number, dusk: number, sunWay: THREE.Vector3): void;
 }
 
-export function buildWater(track: Track, mirror: PlanarReflection, time: THREE.IUniform<number>): WaterView {
+export function buildWater(track: Track, mirror: PlanarReflection, time: THREE.IUniform<number>, sunset: WaterMood): WaterView {
   const colour = (): THREE.IUniform<THREE.Color> => ({ value: new THREE.Color() });
   const uniforms = {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
@@ -178,7 +171,7 @@ export function buildWater(track: Track, mirror: PlanarReflection, time: THREE.I
   mesh.name = 'Mirage bay';
   mesh.position.y = LAND.seaLevel;
   mesh.layers.set(UNREFLECTED_LAYER);
-  const { day, dusk: sunset, night: dark } = WATER_MOODS;
+  const { day, night: dark } = WATER_MOODS;
   return {
     mesh,
     update(night, dusk, sunWay) {

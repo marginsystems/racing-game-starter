@@ -19,7 +19,6 @@ export const LAMPS = {
   drop: 9,
   floor: 0.24,
   roadGain: 3.2,
-  duskRoad: [1.42, 1.04, 0.74],
   turnGlow: [0.2, 0.22, 0.22],
   sodium: [1.3, 0.62, 0.2],
   white: [0.4, 0.45, 0.45],
@@ -44,6 +43,8 @@ export interface MirageUniforms {
   readonly uTall: THREE.IUniform<number>;
   readonly uBaked: THREE.IUniform<number>;
   readonly uDusk: THREE.IUniform<number>;
+  readonly uDuskRoad: THREE.IUniform<THREE.Color>;
+  readonly uDuskWindows: THREE.IUniform<number>;
   readonly uDayTint: THREE.IUniform<THREE.Color>;
   readonly uSunWay: THREE.IUniform<THREE.Vector3>;
   readonly tProbe: THREE.IUniform<THREE.DataArrayTexture>;
@@ -54,7 +55,7 @@ export interface MirageUniforms {
 export function createMirageUniforms(): MirageUniforms {
   return {
     uTurn: { value: 0 }, uOutdoor: { value: 1 }, uIndoor: { value: 0.05 }, uShade: { value: 0 }, uFront: { value: FRONT_AWAY }, uFlipMetres: { value: 1 }, uTime: { value: 0 }, uTall: { value: 1080 },
-    uBaked: { value: 0 }, uDusk: { value: 0 }, uDayTint: { value: new THREE.Color(1, 1, 1) }, uSunWay: { value: new THREE.Vector3(0, 1, 0) },
+    uBaked: { value: 0 }, uDusk: { value: 0 }, uDuskRoad: { value: new THREE.Color(1, 1, 1) }, uDuskWindows: { value: 0 }, uDayTint: { value: new THREE.Color(1, 1, 1) }, uSunWay: { value: new THREE.Vector3(0, 1, 0) },
     tProbe: { value: blankProbes() }, uProbed: { value: 0 }, uProbeTint: { value: new THREE.Color(1, 1, 1) },
   };
 }
@@ -183,10 +184,10 @@ export function lampLit<T extends THREE.MeshStandardMaterial>(material: T, share
       .replace('#include <common>', `#include <common>\nvarying vec3 vMirage;\n${LAMP_VERTEX}\n${BAKE.vertex}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMirage = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvStation = aStation;\nvMirageNormal = vec3(0.0, 1.0, 0.0);\nvBakeDay = aBakeDay;\nvBakeNight = aBakeNight;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${UNIFORM_GLSL}\nuniform float uTurn;\n${BAKE.fragment}\n${LAMP_GLSL}\n${wear.pars}\nvarying vec3 vMirage;\nfloat mirageInside = 0.0;`)
+      .replace('#include <common>', `#include <common>\n${UNIFORM_GLSL}\nuniform float uTurn; uniform vec3 uDuskRoad;\n${BAKE.fragment}\n${LAMP_GLSL}\n${wear.pars}\nvarying vec3 vMirage;\nfloat mirageInside = 0.0;`)
       .replace('#include <fog_fragment>', HAZE)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-diffuseColor.rgb *= mix(mix(${vec3(dayGain)}, ${vec3(LAMPS.duskRoad)}, uDusk), vec3(1.0), uTurn);
+diffuseColor.rgb *= mix(mix(${vec3(dayGain)}, uDuskRoad, uDusk), vec3(1.0), uTurn);
 mirageInside = smoothstep(${glsl(tunnel[0] - 3)}, ${glsl(tunnel[0] + 9)}, vStation.x) * (1.0 - smoothstep(${glsl(tunnel[1] - 12)}, ${glsl(tunnel[1] + 2)}, vStation.x));
 ${wear.body}
 totalEmissiveRadiance += diffuseColor.rgb * lampLight(0.0) * mirageInside * ${glsl(LAMPS.roadGain)};

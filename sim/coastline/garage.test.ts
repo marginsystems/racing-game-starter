@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LIMITS } from '../../src/game.ts';
+import { LIMITS } from '../../game-settings.mjs';
 import { seededRandom } from '../../src/world/random.ts';
 import { createCar, IDLE_INPUT, type CarInput } from '../car.ts';
 import { createKeyboardDriver } from '../circuit-driver.ts';

@@ -116,7 +116,7 @@ function wallProfile(): ProfilePoint[] {
   return [{ lateral, y: -0.4 }, { lateral: lateral + lean, y: top - tall }, { lateral: lateral + lean - out, y: top - tall + 0.01 }, { lateral: lateral + lean - out, y: top - 0.03 }, { lateral: lateral + lean - out + 0.03, y: top }, { lateral: lateral + thick, y: top + 0.02 }, { lateral: lateral + thick + 0.02, y: top - 0.7 }];
 }
 
-export function buildCoast(track: Track, shared: MirageUniforms, assets: MirageAssets): CoastView {
+export function buildCoast(track: Track, shared: MirageUniforms, assets: MirageAssets, stays = false): CoastView {
   const group = new THREE.Group(), unshaded: THREE.Object3D[] = [];
   const add = (mesh: THREE.Mesh, shadow = true, baked = true): THREE.Mesh => {
     if (baked) takesLight(mesh);
@@ -128,7 +128,7 @@ export function buildCoast(track: Track, shared: MirageUniforms, assets: MirageA
     unshaded.push(mesh);
     return mesh;
   };
-  const land = buildLand(assets.land, shared), rocks = buildRocks(assets.rocks, assets.land, assets.dress, shared), barrier = buildBarrier(track, shared), flora = buildFlora(assets.flora, assets.dress, shared), town = buildTown(assets.town, assets.dress, shared), poles = buildPoles(assets.poles, assets.dress, shared);
+  const land = buildLand(assets.land, shared), rocks = buildRocks(assets.rocks, assets.land, assets.dress, shared), barrier = buildBarrier(track, shared, stays), flora = buildFlora(assets.flora, assets.dress, shared), town = buildTown(assets.town, assets.dress, shared), poles = buildPoles(assets.poles, assets.dress, shared);
   group.add(land, rocks.group, barrier, flora.group, town.group, poles.group);
   unshaded.push(land, rocks.group, barrier, flora.group, town.group, poles.group);
   add(buildVineyard(track, assets.land, shared));

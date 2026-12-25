@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { deckHeight, MIRAGE_COAST, STATION } from '../../../sim/mirage/course.ts';
-import { WAVES, worldAt } from '../../../sim/mirage/world.ts';
+import { WAVES, type CoastTime } from '../../../sim/mirage/world.ts';
 import { lerp, mod } from '../../../sim/math.ts';
 import { buildTrack, sampleAt } from '../../../sim/track.ts';
 import type { Stage } from '../../render/stage.ts';
@@ -10,6 +10,7 @@ import { lightMeshes } from './baked.ts';
 import { buildBridge } from './bridge.ts';
 import { buildCoast } from './coast.ts';
 import { createMirageUniforms } from './finish.ts';
+import { lowSunOf } from './low-sun.ts';
 import { buildGlimmer } from './glimmer.ts';
 import { buildGround } from './ground.ts';
 import { buildHarbour } from './harbour.ts';
@@ -32,21 +33,22 @@ export const MIRAGE = {
   cityUntil: STATION.shoreFrom + 40,
 } as const;
 
-export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
+export function buildMirageVenue(stage: Stage, shown: boolean, time: CoastTime): Venue {
   const track = buildTrack(MIRAGE_COAST);
   const shared = createMirageUniforms();
-  const sky = createMirageSky(stage.scene, stage.renderer, shared, shown);
-  const ground = buildGround(track, stage.reflection, shared);
-  const tunnel = buildTunnel(track, shared);
-  const assets = mirageAssets(), coast = buildCoast(track, shared, assets);
+  const low = lowSunOf(time.light), sky = createMirageSky(stage.scene, stage.renderer, shared, shown, low);
+  const ground = buildGround(track, stage.reflection, shared, time.waves.plates);
+  const tunnel = buildTunnel(track, shared, time.waves.tunnel);
+  const assets = mirageAssets(), coast = buildCoast(track, shared, assets, !time.changes);
   const harbour = buildHarbour(track, shared);
-  const city = buildNight(track, shared), bridge = buildBridge(track, shared), lamps = createCarLamps(track);
-  const water = buildWater(track, stage.waterReflection, shared.uTime);
-  const ahead = new THREE.Vector3(), size = new THREE.Vector2(), glimmer = buildGlimmer(track, () => stage.renderer.getDrawingBufferSize(size).y);
+  const city = buildNight(track, shared, time.waves), bridge = buildBridge(track, shared), lamps = createCarLamps(track, time);
+  const water = buildWater(track, stage.waterReflection, shared.uTime, low.water);
+  const ahead = new THREE.Vector3(), size = new THREE.Vector2(), glimmer = buildGlimmer(track, () => stage.renderer.getDrawingBufferSize(size).y, !time.changes);
   const group = new THREE.Group();
   group.add(ground.group, tunnel.group, coast.group, city.group, bridge.group, lamps.group, harbour.group, water.mesh, glimmer.points);
   lightMeshes(group, shared, assets.light);
   lightScenery(shared, assets.probes);
+  if (!time.city) group.remove(city.group);
   let night = 0;
 
   return {
@@ -60,7 +62,7 @@ export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
     update(view) {
       const sample = sampleAt(track, view.trackIndex);
       const station = mod(sample.s + (view.x - sample.x) * sample.tx + (view.z - sample.z) * sample.tz, track.length);
-      const moment = worldAt(station);
+      const moment = time.at(station);
       night = moment.night;
       shared.uTime.value = performance.now() / 1000;
       shared.uTall.value = view.viewportHeight;
@@ -72,9 +74,8 @@ export function buildMirageVenue(stage: Stage, shown: boolean): Venue {
       ground.update(station, weather);
       tunnel.update(station);
       stage.camera.getWorldDirection(ahead);
-      coast.update(station, night < 1, { x: view.x, z: view.z, yaw: Math.atan2(ahead.x, ahead.z), detail: lerp(...MIRAGE.detail, Math.min(1, view.treeDetailMetres / MIRAGE.fullDetail)) });
-      const lit = station > MIRAGE.cityFrom && station < MIRAGE.cityUntil;
-      city.update(station, lit);
+      coast.update(station, !time.changes || night < 1, { x: view.x, z: view.z, yaw: Math.atan2(ahead.x, ahead.z), detail: lerp(...MIRAGE.detail, Math.min(1, view.treeDetailMetres / MIRAGE.fullDetail)) });
+      if (time.city) city.update(station, !time.changes || (station > MIRAGE.cityFrom && station < MIRAGE.cityUntil));
       bridge.update(moment.night);
       lamps.update(station);
       glimmer.update(night);

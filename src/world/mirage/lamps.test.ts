@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STATION } from '../../../sim/mirage/course.ts';
+import { coastTime } from '../../../sim/mirage/world.ts';
 import { lampNear } from './lamps.ts';
 
 test('two lamps hand over without a step in brightness', () => {
@@ -22,4 +23,10 @@ test('daylight needs no lamps', () => {
 
 test('the bridge lamps light the car through the whole jump', () => {
   for (let station = STATION.rampTo; station < STATION.spanFrom + 20; station += 1) assert.ok(lampNear(station, 0).power + lampNear(station, 1).power > 20, `${station}`);
+});
+
+test('a held daylight needs no lamps outside the tunnel, and a held night has them along the city and the bridge', () => {
+  for (const light of ['sunrise', 'day', 'sunset'] as const) for (const station of [150, 700, 1000, 1300, 1500, 2300]) assert.equal(lampNear(station, 0, coastTime(light)).power, 0, `${light} at ${station}`);
+  const power = (station: number): number => lampNear(station, 0, coastTime('night')).power + lampNear(station, 1, coastTime('night')).power;
+  for (const station of [700, 1000, 1290, 1500, 1640]) assert.ok(power(station) > 20, String(station));
 });

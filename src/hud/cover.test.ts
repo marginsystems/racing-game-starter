@@ -98,7 +98,7 @@ test('another course brings its own picture, which waits until it can be drawn',
   const { cover, scene, picture } = setup();
   cover.show({ paint: '#d8dde3', track: 'city', sky: 'night', rain: true });
   assert.equal(picture.className, '');
-  cover.show({ paint: '#e8102a', track: 'mirage', sky: 'night' });
+  cover.show({ paint: '#e8102a', track: 'mirage' });
   assert.deepEqual([picture.getAttribute('src'), scene.dataset['place'], picture.className], ['share/mirage-red.jpg', 'mirage', 'waiting']);
   picture.drawn();
   await settled();
