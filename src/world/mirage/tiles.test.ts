@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MOTION, overshoot, poseTile, type TileMotion, type TilePose } from './tiles.ts';
 
-const MOTIONS: readonly TileMotion[] = ['flip', 'fold', 'peel', 'rise', 'lift', 'sink', 'grow', 'pulse'];
+const MOTIONS: readonly TileMotion[] = ['flip', 'fold', 'peel', 'rise', 'stand', 'lift', 'sink', 'grow', 'pulse'];
 const pose = (motion: TileMotion, phase: number): TilePose => {
-  const { across, up, roll, pitch, scale, width } = poseTile(motion, phase, { side: 1, seed: 0.4 }, { across: 0, up: 0, roll: 0, pitch: 0, scale: 1, width: 1 });
+  const { across, up, roll, pitch, scale, width } = poseTile(motion, phase, { side: 1, seed: 0.4, size: [1, 1, 1] }, { across: 0, up: 0, roll: 0, pitch: 0, scale: 1, width: 1 });
   return { across, up, roll, pitch, scale: scale * width, width };
 };
 

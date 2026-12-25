@@ -82,7 +82,7 @@ export interface CoastTime {
   readonly waves: Waves;
   readonly changes: boolean;
   readonly city: boolean;
-  at(station: number): WorldMoment;
+  at(station: number, shown?: number): WorldMoment;
 }
 
 const HELD: Readonly<Record<HeldLight, { readonly night: number; readonly dusk: number }>> = {
@@ -98,6 +98,6 @@ export function coastTime(light: CoastLight): CoastTime {
   return { light, waves: city ? NIGHT_WAVES : STILL_WAVES, changes: false, city, at: (station) => ({ station, ...held, shelter: tunnelShelter(station), gallery: 0 }) };
 }
 
-export function worldAt(station: number): WorldMoment {
-  return { station, night: nightShare(station), dusk: duskShare(station), shelter: tunnelShelter(station), gallery: tilePhase(WAVES.tunnel, station, station) };
+export function worldAt(station: number, shown = station): WorldMoment {
+  return { station, night: nightShare(shown), dusk: duskShare(shown), shelter: tunnelShelter(station), gallery: tilePhase(WAVES.tunnel, shown, station) };
 }

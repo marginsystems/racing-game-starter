@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CHANGE } from '../../../sim/mirage/change.ts';
 import { STATION } from '../../../sim/mirage/course.ts';
 import { tilePhase, type Wave } from '../../../sim/mirage/world.ts';
 import { frameAlong, type Track } from '../../../sim/track.ts';
@@ -98,7 +99,7 @@ export function planPanels(track: Track): { readonly vault: Spot[]; readonly ban
 export interface TunnelView {
   readonly group: THREE.Group;
   readonly glowing: THREE.Object3D[];
-  update(station: number): void;
+  update(station: number, shown: number): void;
 }
 
 const glow = (colour: readonly [number, number, number]): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...colour), fog: false });
@@ -192,18 +193,18 @@ diffuseColor.rgb *= 1.0 - ${TUNNEL.liningRib.shade} * (1.0 - smoothstep(${TUNNEL
   return {
     group,
     glowing: lights.map((field) => field.mesh),
-    update(station) {
+    update(station, shown) {
       group.visible = station < TUNNEL.shownUntil || station > track.length - TUNNEL.shownBeforeEnd;
       if (!group.visible) return;
-      const phase = (tile: Tile): number => tilePhase(wave, station, tile.station, tile.delay);
+      const phase = (tile: Tile): number => tilePhase(wave, shown, tile.station, tile.delay);
       shared.uFlipMetres.value = wave.flipMetres;
-      shared.uFront.value = station < wave.trigger || station >= wave.until ? FRONT_AWAY : wave.from + (station - wave.trigger) * wave.rate;
+      shared.uFront.value = shown < wave.trigger || shown >= wave.until ? FRONT_AWAY : wave.from + (shown - wave.trigger) * wave.rate;
       vault.update(phase);
       band.update(phase);
-      sodium.update((tile) => 1 - tilePhase(wave, station, tile.station, 26));
-      strips.update((tile) => tilePhase(wave, station, tile.station, 34));
-      rails.update((tile) => tilePhase(wave, station, tile.station, 20));
-      globes.update((tile) => tilePhase(wave, station, tile.station, 40));
+      sodium.update((tile) => 1 - tilePhase(wave, shown, tile.station, 26));
+      strips.update((tile) => tilePhase(wave, shown, tile.station, 34));
+      rails.update((tile) => tilePhase(wave, shown, tile.station, 20));
+      globes.update((tile) => tilePhase(wave, shown, tile.station, CHANGE.tunnelDelay));
     },
   };
 }

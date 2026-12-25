@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mod } from '../../../sim/math.ts';
 import { roadGrade, roadLift } from '../../../sim/mirage/course.ts';
 import { frameAlong, type Track, type TrackFrame } from '../../../sim/track.ts';
-import type { Tile } from './tiles.ts';
+import type { Tile, TilePart } from './tiles.ts';
 
 const frame: TrackFrame = { x: 0, z: 0, tx: 0, tz: 1, nx: 1, nz: 0 };
 
@@ -18,6 +18,7 @@ export interface Spot {
   readonly seed?: number;
   readonly side?: number;
   readonly place?: readonly [number, number, number, number];
+  readonly part?: TilePart;
 }
 
 export function tileAt(track: Track, spot: Spot): Tile {
@@ -26,7 +27,7 @@ export function tileAt(track: Track, spot: Spot): Tile {
     x: at.x + at.nx * spot.lateral, y: spot.y + roadLift(station), z: at.z + at.nz * spot.lateral,
     yaw: Math.atan2(at.tx, at.tz) + (spot.turn ?? 0), lean: spot.lean ?? 0, pitch: spot.pitch ?? -Math.atan(roadGrade(station)) * Math.cos(spot.turn ?? 0), size: spot.size,
     station: spot.station, delay: spot.delay ?? 0, seed: spot.seed ?? 0.5, side: spot.side ?? (Math.sign(spot.lateral) || 1),
-    place: spot.place ?? [0, 0, spot.size[0], spot.size[2]],
+    place: spot.place ?? [0, 0, spot.size[0], spot.size[2]], ...(spot.part ? { part: spot.part } : {}),
   };
 }
 

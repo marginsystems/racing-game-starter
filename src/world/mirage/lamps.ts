@@ -16,7 +16,7 @@ export const CAR_LAMPS = {
 
 export interface CarLamps {
   readonly group: THREE.Group;
-  update(station: number): void;
+  update(station: number, shown: number): void;
 }
 
 export interface LampSpot {
@@ -29,14 +29,14 @@ export interface LampSpot {
 
 const LAP = coastTime('day-to-night');
 
-export function lampNear(station: number, which: 0 | 1, time: CoastTime = LAP): LampSpot {
+export function lampNear(station: number, which: 0 | 1, time: CoastTime = LAP, shown = station): LampSpot {
   const place = (from: number, every: number): { at: number; share: number } => {
     const row = Math.floor((station - from) / every), share = (station - from) / every - row;
     return { at: from + (row + which) * every, share: which === 0 ? 1 - share : share };
   };
-  const { shelter: sheltered, night: dark } = time.at(station);
+  const { shelter: sheltered, night: dark } = time.at(station, shown);
   if (sheltered > 0) {
-    const { tunnel } = CAR_LAMPS, { at, share } = place(LAMPS.spacing / 2, LAMPS.spacing), turned = tilePhase(time.waves.tunnel, station, at), [r, g, b] = tunnel.sodium, [wr, wg, wb] = tunnel.white;
+    const { tunnel } = CAR_LAMPS, { at, share } = place(LAMPS.spacing / 2, LAMPS.spacing), turned = tilePhase(time.waves.tunnel, shown, at), [r, g, b] = tunnel.sodium, [wr, wg, wb] = tunnel.white;
     return { station: at, lateral: 0, y: tunnel.lift, power: tunnel.power * sheltered * share, colour: [r + (wr - r) * turned, g + (wg - g) * turned, b + (wb - b) * turned] };
   }
   if (station < CAR_LAMPS.street.until) {
@@ -52,9 +52,9 @@ export function createCarLamps(track: Track, time: CoastTime): CarLamps {
   group.add(...lamps);
   return {
     group,
-    update(station) {
+    update(station, shown) {
       lamps.forEach((lamp, i) => {
-        const near = lampNear(station, i === 0 ? 0 : 1, time);
+        const near = lampNear(station, i === 0 ? 0 : 1, time, shown);
         frameAlong(track, mod(near.station, track.length), spot);
         lamp.position.set(spot.x + spot.nx * near.lateral, near.y + roadLift(mod(near.station, track.length)), spot.z + spot.nz * near.lateral);
         lamp.intensity = near.power;

@@ -14,9 +14,18 @@ export interface Tile {
   readonly place: readonly [number, number, number, number];
   readonly side: number;
   readonly seed: number;
+  readonly part?: TilePart;
 }
 
-export type TileMotion = 'flip' | 'fold' | 'peel' | 'rise' | 'lift' | 'sink' | 'grow' | 'pulse';
+export type TileMotion = 'flip' | 'fold' | 'peel' | 'rise' | 'stand' | 'lift' | 'sink' | 'grow' | 'pulse';
+
+export interface TilePart {
+  readonly motion: TileMotion;
+  readonly from: number;
+  readonly to: number;
+}
+
+export const partPhase = (part: TilePart | undefined, phase: number): number => (part ? clamp((phase - part.from) / (part.to - part.from), 0, 1) : phase);
 
 export const MOTION = {
   flipPop: 0.62,
@@ -45,8 +54,9 @@ export const MOTION = {
   risePitch: 2,
   riseGrow: 1.6,
   riseSpread: 0.4,
-  riseAbove: 0.4,
   riseBelow: 0.7,
+  standBelow: 0.4,
+  standGrow: 10,
   overshoot: 1.25,
   gone: 0.0001,
 } as const;
@@ -65,7 +75,7 @@ export function overshoot(share: number): number {
   return 1 + back * back * ((MOTION.overshoot + 1) * back + MOTION.overshoot);
 }
 
-export function poseTile(motion: TileMotion, phase: number, tile: Pick<Tile, 'side' | 'seed'>, into: TilePose): TilePose {
+export function poseTile(motion: TileMotion, phase: number, tile: Pick<Tile, 'side' | 'seed' | 'size'>, into: TilePose): TilePose {
   into.across = into.up = into.roll = into.pitch = 0;
   into.scale = into.width = 1;
   if (motion === 'flip') {
@@ -97,10 +107,13 @@ export function poseTile(motion: TileMotion, phase: number, tile: Pick<Tile, 'si
   } else if (motion === 'rise') {
     const near = overshoot(phase), far = 1 - near;
     into.across = far * MOTION.riseReach * tile.side * (MOTION.riseSpread + tile.seed);
-    into.up = far * MOTION.riseHeight * (tile.seed > MOTION.riseAbove ? 1 : -MOTION.riseBelow);
+    into.up = -far * MOTION.riseHeight * MOTION.riseBelow;
     into.roll = far * MOTION.riseTurn * tile.side;
     into.pitch = far * (tile.seed - 0.5) * MOTION.risePitch;
     into.scale = Math.max(MOTION.gone, clamp(phase * MOTION.riseGrow, 0, 1));
+  } else if (motion === 'stand') {
+    into.up = (smoothstep(0, 1, phase) - 1) * (tile.size[1] + MOTION.standBelow);
+    into.scale = Math.max(MOTION.gone, clamp(phase * MOTION.standGrow, 0, 1));
   } else if (motion === 'grow') {
     into.scale = Math.max(MOTION.gone, phase);
   } else {
@@ -153,11 +166,11 @@ export function createTileField(tiles: readonly Tile[], material: THREE.Material
       for (let i = 0; i < tiles.length; i++) {
         const tile = tiles[i], base = bases[i];
         if (!tile || !base) continue;
-        const phase = phaseOf(tile);
+        const phase = partPhase(tile.part, phaseOf(tile));
         if (phase === shown[i]) continue;
         shown[i] = phase;
         changed = true;
-        poseTile(motion, phase, tile, pose);
+        poseTile(tile.part?.motion ?? motion, phase, tile, pose);
         rotation.copy(base).multiply(turn.setFromAxisAngle(ALONG, pose.roll)).multiply(turn.setFromAxisAngle(ACROSS, pose.pitch));
         position.set(pose.across, pose.up, 0).applyQuaternion(base);
         position.x += tile.x;

@@ -34,6 +34,7 @@ export interface VenueView {
   readonly viewportHeight: number;
   readonly treeDetailMetres: number;
   readonly rain: number;
+  readonly dt: number;
 }
 
 export interface Venue {

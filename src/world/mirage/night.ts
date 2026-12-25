@@ -14,7 +14,7 @@ import { finish, LAMPS, type MirageUniforms } from './finish.ts';
 import { extrude, tileAt } from './place.ts';
 import { roadSign, ROAD_SIGNS } from './signs.ts';
 import type { Triple } from './solid.ts';
-import { createTileField, type Tile, type TileField } from './tiles.ts';
+import { createTileField, type Tile, type TileField, type TilePart } from './tiles.ts';
 
 export const NIGHT = {
   from: STATION.plateFrom - 22,
@@ -31,6 +31,7 @@ export const NIGHT = {
   metal: 0x2b3033,
   concrete: [0.74, 0.72, 0.69],
   gantries: [770, 868, 1066, 1236],
+  parts: { post: { motion: 'stand', from: 0, to: 0.5 }, arm: { motion: 'grow', from: 0.5, to: 0.75 }, lamp: { motion: 'grow', from: 0.75, to: 1 } },
   streetLight: [1, 0.76, 0.52],
 } as const;
 
@@ -61,8 +62,62 @@ function barrierTiles(track: Track): { readonly walls: Tile[]; readonly rails: T
   return { walls, rails, strips };
 }
 
+export interface Hanging {
+  readonly frame: readonly Tile[];
+  readonly lamps: readonly Tile[];
+}
+
+export interface NightPlan {
+  readonly quay: Hanging;
+  readonly street: Hanging;
+  readonly signs: readonly Hanging[];
+}
+
+interface Post {
+  readonly station: number;
+  readonly delay: number;
+}
+
+export function planNight(track: Track): NightPlan {
+  const random = seededRandom(88), { beam, bulb, lamp, parts } = NIGHT;
+  const spot = (part: TilePart, delay: number, station: number, lateral: number, y: number, size: Triple, lean = 0): Tile => tileAt(track, { station, lateral, y, size, lean, delay, part, seed: random() });
+  const delayed = (): number => random() * NIGHT.jitter;
+
+  const columns: Post[] = [];
+  for (let station: number = NIGHT.from + 16; station < STATION.rampFrom - 40; station += beam.every) columns.push({ station, delay: delayed() });
+  const carried = (station: number): number => Math.max(...columns.filter((column) => Math.abs(column.station - station) <= beam.every).map((column) => column.station + column.delay - station));
+  const beams: Tile[] = [], bulbs: Tile[] = [];
+  for (let station: number = NIGHT.from + 10; station < STATION.rampFrom - 40; station += beam.metres) {
+    const long = beam.metres * (1.01 + Math.abs(sampleAt(track, Math.round(station)).curvature * beam.lateral)), delay = carried(station);
+    beams.push(spot(parts.arm, delay, station, beam.lateral, beam.y, [beam.width, beam.depth, long]), spot(parts.arm, delay, station, beam.lateral, beam.y + beam.depth / 2 + 0.05, [beam.width + 0.5, 0.18, long]));
+  }
+  for (let station: number = NIGHT.from + 12; station < STATION.rampFrom - 40; station += bulb.every) bulbs.push(spot(parts.lamp, carried(station), station, beam.lateral + 1.2, beam.y - 1.1, [bulb.size, bulb.size, bulb.size]));
+
+  const feet = columns.flatMap(({ station, delay }) => [
+    spot(parts.post, delay, station, beam.lateral, beam.y / 2 - 5.2, [1.3, beam.y + 5.4, 1.7]), spot(parts.arm, delay, station, beam.lateral, beam.y - 1.5, [3, 1.2, 1.9]), spot(parts.post, delay, station, beam.lateral, -6.6, [3.6, 1.8, 3.6]),
+  ]);
+
+  const poles: Tile[] = [], heads: Tile[] = [];
+  for (let station: number = LAMPS.streetFrom; station < STATION.funnelFrom + 30; station += LAMPS.streetSpacing) {
+    if (station < NIGHT.from) continue;
+    const delay = delayed();
+    poles.push(spot(parts.post, delay, station, lamp.lateral, lamp.height / 2, [0.15, lamp.height, 0.15]), spot(parts.arm, delay, station, lamp.lateral - lamp.reach / 2, lamp.height, [lamp.reach, 0.1, 0.12]), spot(parts.arm, delay, station, lamp.lateral - lamp.reach, lamp.height + 0.02, [0.9, 0.12, 0.34]));
+    heads.push(spot(parts.lamp, delay, station, lamp.lateral - lamp.reach, lamp.height - 0.06, [0.76, 0.04, 0.24]));
+  }
+
+  const signs = NIGHT.gantries.map((station, i): Hanging => {
+    const delay = delayed(), at = station + 0.5;
+    const bars = Array.from({ length: 15 }, (_, bar) => spot(parts.arm, delay, at, (bar - 7) * 2.05, 7.6, [0.1, 2.4, 0.1], bar % 2 === 1 ? 0.7 : -0.7));
+    return {
+      frame: [...[15.4, -15.2].map((lateral) => spot(parts.post, delay, at, lateral, 4.4, [0.36, 9.2, 0.36])), spot(parts.arm, delay, at, 0, 8.7, [31, 0.3, 0.3]), spot(parts.arm, delay, at, 0, 6.5, [31, 0.2, 0.2]), ...bars],
+      lamps: [spot(parts.lamp, delay, station + 0.2, -3.4 + i * 1.2, 7.5, [8.4, 2.8, 0.1])],
+    };
+  });
+  return { quay: { frame: [...beams, ...feet], lamps: bulbs }, street: { frame: poles, lamps: heads }, signs };
+}
+
 export function buildNight(track: Track, shared: MirageUniforms, waves: Waves): NightView {
-  const group = new THREE.Group(), glowing: THREE.Object3D[] = [], fields: TileField[] = [], random = seededRandom(88);
+  const group = new THREE.Group(), glowing: THREE.Object3D[] = [], fields: TileField[] = [], { quay, street, signs } = planNight(track);
   const box = (): THREE.BufferGeometry => new THREE.BoxGeometry(1, 1, 1);
   const field = (tiles: readonly Tile[], material: THREE.Material, geometry: THREE.BufferGeometry = box(), shines = false): TileField => {
     const made = createTileField(tiles, material, 'rise', geometry);
@@ -72,8 +127,6 @@ export function buildNight(track: Track, shared: MirageUniforms, waves: Waves): 
     fields.push(made);
     return made;
   };
-  const spot = (station: number, lateral: number, y: number, size: Triple, turn = 0, lean = 0): Tile =>
-    tileAt(track, { station, lateral, y, size, turn, lean, seed: random(), delay: random() * NIGHT.jitter });
   const concrete = finish(new THREE.MeshStandardMaterial({ ...surfaceMaps('concrete', 1 / 3), color: new THREE.Color().setRGB(...NIGHT.concrete), roughness: 1 }), shared, 'night-concrete', { boxed: true, baked: true });
   const steel = finish(new THREE.MeshStandardMaterial({ color: NIGHT.metal, roughness: 0.42, metalness: 0.6 }), shared, 'night-steel', { slim: true, fragment: streetGlow(0.3, 0.12) });
 
@@ -82,35 +135,15 @@ export function buildNight(track: Track, shared: MirageUniforms, waves: Waves): 
   field(barrier.rails, steel);
   field(barrier.strips, glow(NIGHT.strip.colour), box(), true);
 
-  const { beam, bulb } = NIGHT, beams: Tile[] = [], bulbs: Tile[] = [], posts: Tile[] = [];
-  for (let station: number = NIGHT.from + 10; station < STATION.rampFrom - 40; station += beam.metres) {
-    const long = beam.metres * (1.01 + Math.abs(sampleAt(track, Math.round(station)).curvature * beam.lateral));
-    beams.push(spot(station, beam.lateral, beam.y, [beam.width, beam.depth, long]), spot(station, beam.lateral, beam.y + beam.depth / 2 + 0.05, [beam.width + 0.5, 0.18, long]));
-  }
-  for (let station: number = NIGHT.from + 12; station < STATION.rampFrom - 40; station += bulb.every) bulbs.push(spot(station, beam.lateral + 1.2, beam.y - 1.1, [bulb.size, bulb.size, bulb.size]));
-  for (let station: number = NIGHT.from + 16; station < STATION.rampFrom - 40; station += beam.every) {
-    posts.push(spot(station, beam.lateral, beam.y / 2 - 5.2, [1.3, beam.y + 5.4, 1.7]), spot(station, beam.lateral, beam.y - 1.5, [3, 1.2, 1.9]), spot(station, beam.lateral, -6.6, [3.6, 1.8, 3.6]));
-  }
-  takesLight(field([...beams, ...posts], concrete).mesh);
-  field(bulbs, glow(bulb.colour), new THREE.SphereGeometry(0.5, 14, 10), true);
-
-  const poles: Tile[] = [], heads: Tile[] = [], { lamp } = NIGHT;
-  for (let station: number = LAMPS.streetFrom; station < STATION.funnelFrom + 30; station += LAMPS.streetSpacing) {
-    if (station < NIGHT.from) continue;
-    poles.push(spot(station, lamp.lateral, lamp.height / 2, [0.15, lamp.height, 0.15]), spot(station, lamp.lateral - lamp.reach / 2, lamp.height, [lamp.reach, 0.1, 0.12]), spot(station, lamp.lateral - lamp.reach, lamp.height + 0.02, [0.9, 0.12, 0.34]));
-    heads.push(spot(station, lamp.lateral - lamp.reach, lamp.height - 0.06, [0.76, 0.04, 0.24]));
-  }
-  field(poles, steel);
-  field(heads, glow(lamp.colour), box(), true);
-
-  const frames: Tile[] = [];
-  NIGHT.gantries.forEach((station, i) => {
-    frames.push(spot(station + 0.5, 0, 8.7, [31, 0.3, 0.3]), spot(station + 0.5, 0, 6.5, [31, 0.2, 0.2]), spot(station + 0.5, 15.4, 4.4, [0.36, 9.2, 0.36]), spot(station + 0.5, -15.2, 4.4, [0.36, 9.2, 0.36]));
-    for (let k = -7; k <= 7; k++) frames.push(spot(station + 0.5, k * 2.05, 7.6, [0.1, 2.4, 0.1], 0, k % 2 === 0 ? 0.7 : -0.7));
+  takesLight(field(quay.frame, concrete).mesh);
+  field(quay.lamps, glow(NIGHT.bulb.colour), new THREE.SphereGeometry(0.5, 14, 10), true);
+  field(street.frame, steel);
+  field(street.lamps, glow(NIGHT.lamp.colour), box(), true);
+  signs.forEach(({ lamps }, i) => {
     const sign = ROAD_SIGNS[i % ROAD_SIGNS.length];
-    if (sign) field([spot(station + 0.2, -3.4 + i * 1.2, 7.5, [8.4, 2.8, 0.1])], finish(new THREE.MeshStandardMaterial({ map: roadSign(sign), roughness: 0.6 }), shared, 'road-sign', { fragment: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(0.62, 0.55, 0.45);' }));
+    if (sign) field(lamps, finish(new THREE.MeshStandardMaterial({ map: roadSign(sign), roughness: 0.6 }), shared, 'road-sign', { fragment: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(0.62, 0.55, 0.45);' }));
   });
-  field(frames, steel);
+  field(signs.flatMap(({ frame }) => frame), steel);
 
   const night = { world: 'night', near: true } as const;
   const ground = (geometry: THREE.BufferGeometry, tint: Triple, key: string, scale: number, belowRoad = false): void => {

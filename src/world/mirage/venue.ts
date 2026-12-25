@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { createChange } from '../../../sim/mirage/change.ts';
 import { deckHeight, MIRAGE_COAST, STATION } from '../../../sim/mirage/course.ts';
-import { WAVES, type CoastTime } from '../../../sim/mirage/world.ts';
+import { TURN, WAVES, type CoastTime } from '../../../sim/mirage/world.ts';
 import { lerp, mod } from '../../../sim/math.ts';
 import { buildTrack, sampleAt } from '../../../sim/track.ts';
 import type { Stage } from '../../render/stage.ts';
@@ -49,6 +50,7 @@ export function buildMirageVenue(stage: Stage, shown: boolean, time: CoastTime):
   lightMeshes(group, shared, assets.light);
   lightScenery(shared, assets.probes);
   if (!time.city) group.remove(city.group);
+  const change = createChange();
   let night = 0;
 
   return {
@@ -62,7 +64,7 @@ export function buildMirageVenue(stage: Stage, shown: boolean, time: CoastTime):
     update(view) {
       const sample = sampleAt(track, view.trackIndex);
       const station = mod(sample.s + (view.x - sample.x) * sample.tx + (view.z - sample.z) * sample.tz, track.length);
-      const moment = time.at(station);
+      const shown = time.changes ? change.step(station, view.dt) : station, moment = time.at(station, shown);
       night = moment.night;
       shared.uTime.value = performance.now() / 1000;
       shared.uTall.value = view.viewportHeight;
@@ -71,13 +73,13 @@ export function buildMirageVenue(stage: Stage, shown: boolean, time: CoastTime):
       const weather = coastRoad(night, view.rain);
       stage.reflection.enabled = weather.mirrored;
       stage.reflection.height = deckHeight(station);
-      ground.update(station, weather);
-      tunnel.update(station);
+      ground.update(shown, weather);
+      tunnel.update(station, shown);
       stage.camera.getWorldDirection(ahead);
-      coast.update(station, !time.changes || night < 1, { x: view.x, z: view.z, yaw: Math.atan2(ahead.x, ahead.z), detail: lerp(...MIRAGE.detail, Math.min(1, view.treeDetailMetres / MIRAGE.fullDetail)) });
-      if (time.city) city.update(station, !time.changes || (station > MIRAGE.cityFrom && station < MIRAGE.cityUntil));
+      coast.update(station, !time.changes || night < 1 || station < TURN.nightTo, { x: view.x, z: view.z, yaw: Math.atan2(ahead.x, ahead.z), detail: lerp(...MIRAGE.detail, Math.min(1, view.treeDetailMetres / MIRAGE.fullDetail)) });
+      if (time.city) city.update(shown, !time.changes || (shown > MIRAGE.cityFrom && shown < MIRAGE.cityUntil));
       bridge.update(moment.night);
-      lamps.update(station);
+      lamps.update(station, shown);
       glimmer.update(night);
       harbour.update(station);
       return moment.shelter;

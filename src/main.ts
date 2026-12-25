@@ -683,7 +683,7 @@ async function boot(): Promise<void> {
     const shelter = active.venue.update({
       x, z, yaw, trackIndex: car.trackIndex, viewportWidth: drawn.width, viewportHeight: drawn.height,
       treeDetailMetres: treeDetailMetres(tierAt(governor.level)),
-      rain: rainStrength,
+      rain: rainStrength, dt,
     });
     const exposedRain = clamp(liveRain, 0, 1) * (1 - shelter);
     const roadMoisture = clamp(liveRain, 0, 1);
