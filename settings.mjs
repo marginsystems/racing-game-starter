@@ -51,8 +51,10 @@ async function timesIn(folder, skipped = new Set()) {
   return found.flat();
 }
 
+const FILE_CLOCK_STEP_MS = 10;
+
 export async function writeSettings(project) {
-  const beforeLooking = new Date();
+  const beforeLooking = new Date(Date.now() - FILE_CLOCK_STEP_MS);
   const page = join(project, 'dist', 'index.html');
   const settings = JSON.parse(await readFile(join(project, 'game.json'), 'utf8'));
   const problems = settingProblems(settings);
