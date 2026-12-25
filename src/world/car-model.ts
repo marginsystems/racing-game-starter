@@ -335,7 +335,7 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
   glow.layers.set(UNREFLECTED_LAYER);
 
   const beamMaterial = new THREE.MeshBasicMaterial({
-    map: headlightBeamTexture(),
+    map: headlightBeamTexture(CAR_LOOK.beamSize[1]),
     color: new THREE.Color().setRGB(...CAR_LOOK.beamColour),
     vertexColors: true,
     transparent: true,

@@ -136,7 +136,13 @@ export function smokeTexture(): THREE.CanvasTexture {
   return textureOf(canvas, false);
 }
 
-export function headlightBeamTexture(): THREE.CanvasTexture {
+export const POOL_START = { softMetres: 1, share: 0.14, stops: 24 } as const;
+
+export function poolStart(metres: number, poolMetres: number): number {
+  return Math.min(1, metres / (poolMetres * POOL_START.share)) * smoothstep(0, POOL_START.softMetres, metres);
+}
+
+export function headlightBeamTexture(poolMetres: number): THREE.CanvasTexture {
   const width = 128, height = 256;
   const { canvas, context } = canvasOf(width, height);
   for (const centre of [0.36, 0.64]) {
@@ -148,13 +154,15 @@ export function headlightBeamTexture(): THREE.CanvasTexture {
     gradient.addColorStop(0.3, 'rgba(255,255,255,0.28)');
     gradient.addColorStop(1, 'rgba(255,255,255,0)');
     context.fillStyle = gradient;
-    context.fillRect(-width * 4, -height, width * 8, height);
+    context.fillRect(-width * 4, -height, width * 8, height * 2);
     context.restore();
   }
   context.globalCompositeOperation = 'destination-in';
-  const start = context.createLinearGradient(0, height, 0, height * 0.86);
-  start.addColorStop(0, 'rgba(255,255,255,0)');
-  start.addColorStop(1, 'rgba(255,255,255,1)');
+  const start = context.createLinearGradient(0, height, 0, height * (1 - POOL_START.share));
+  for (let i = 0; i <= POOL_START.stops; i++) {
+    const along = i / POOL_START.stops;
+    start.addColorStop(along, `rgba(255,255,255,${poolStart(along * POOL_START.share * poolMetres, poolMetres)})`);
+  }
   context.fillStyle = start;
   context.fillRect(0, 0, width, height);
   const sides = context.createLinearGradient(0, 0, width, 0);
