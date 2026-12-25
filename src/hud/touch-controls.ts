@@ -1,3 +1,4 @@
+import { PLAY, type Play } from '../game.ts';
 import { createHudIcon, type HudIconName } from './icons.ts';
 
 export type TouchAction = 'hold' | 'tap';
@@ -30,6 +31,8 @@ export const TOUCH_BUTTONS: readonly TouchButton[] = [
   { label: 'Pause', code: 'Escape', action: 'tap', cluster: 'system', size: 'small', icon: 'pause' },
 ];
 
+export const touchButtons = ({ scored, nitro }: Play = PLAY): readonly TouchButton[] => TOUCH_BUTTONS.filter(({ code }) => (code !== 'Space' || scored) && (code !== 'ShiftLeft' || nitro));
+
 export const TOUCH_CLUSTERS: readonly TouchCluster[] = ['steer', 'drive', 'system'];
 
 export function createTouchControls(target: TouchTarget): HTMLElement {
@@ -42,7 +45,7 @@ export function createTouchControls(target: TouchTarget): HTMLElement {
     clusters.set(name, cluster);
     root.append(cluster);
   }
-  for (const spec of TOUCH_BUTTONS) {
+  for (const spec of touchButtons()) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `touch-button ${spec.size}`;

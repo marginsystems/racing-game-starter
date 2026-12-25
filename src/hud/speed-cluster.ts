@@ -1,5 +1,6 @@
 import { CAR } from '../../sim/coastline/drive.ts';
 import { clamp } from '../../sim/math.ts';
+import { PLAY, type Play } from '../game.ts';
 import { stepSpring, UI_SPRINGS, type SpringState } from '../ui-spring.ts';
 import { speedIn, speedUnit, UNITS } from '../units.ts';
 import { make } from './dom.ts';
@@ -75,7 +76,7 @@ function meterArc(from: number, to: number, className: string): { readonly rail:
   };
 }
 
-export function createSpeedCluster(touch: boolean): SpeedCluster {
+export function createSpeedCluster(touch: boolean, play: Play = PLAY): SpeedCluster {
   const element = make('div', 'speedo drive-block');
   const dial = shape('svg', { class: 'dial', viewBox: '-100 -100 200 200', 'aria-hidden': 'true' });
   const [from, to] = CLUSTER.tach, span = (to - from) / CLUSTER.segments;
@@ -83,13 +84,13 @@ export function createSpeedCluster(touch: boolean): SpeedCluster {
     const gapBefore = i === 0 ? 0 : CLUSTER.segmentGap / 2, gapAfter = i === CLUSTER.segments - 1 ? 0 : CLUSTER.segmentGap / 2;
     return meterArc(from + span * i + gapBefore, from + span * (i + 1) - gapAfter, i / CLUSTER.segments >= CLUSTER.redFrom ? 'tach red' : 'tach');
   });
-  const nitro = meterArc(...CLUSTER.nitro, 'nitro');
-  dial.append(shape('circle', { class: 'face', r: CLUSTER.face }), ...[...tach, nitro].flatMap((arc) => [arc.rail, arc.fill]));
+  const nitro = play.nitro ? meterArc(...CLUSTER.nitro, 'nitro') : null;
+  dial.append(shape('circle', { class: 'face', r: CLUSTER.face }), ...[...tach, ...(nitro ? [nitro] : [])].flatMap((arc) => [arc.rail, arc.fill]));
 
   const speed = make('span', 'speed', '0'), unit = createSwapText('unit', speedUnit(UNITS.current)), gear = createSwapText('gear', '1');
-  element.append(dial, speed, unit.element, gear.element, createHudIcon('nitro', 'hud-icon nitro-icon'));
+  element.append(dial, speed, unit.element, gear.element, ...(nitro ? [createHudIcon('nitro', 'hud-icon nitro-icon')] : []));
   const damage = make('div', 'damage drive-block'), share = createSwapText('damage-share'), repair = createSwapText('damage-repair');
-  damage.append(share.element, repair.element);
+  damage.append(...(play.scored ? [share.element] : []), repair.element);
   const revs: SpringState = { x: 0, v: 0 }, charge: SpringState = { x: 0, v: 0 };
   let speedText = '0', lastKmh = 0;
 
@@ -111,7 +112,7 @@ export function createSpeedCluster(touch: boolean): SpeedCluster {
       stepSpring(revs, view.rpm, UI_SPRINGS.snappy, dt);
       stepSpring(charge, view.boost, UI_SPRINGS.snappy, dt);
       tach.forEach((arc, i) => arc.set(segmentFill(revs.x, i, tach.length)));
-      nitro.set(clamp(charge.x, 0, 1));
+      nitro?.set(clamp(charge.x, 0, 1));
     },
     write(view) {
       lastKmh = view.speedKmh;

@@ -44,3 +44,10 @@ test('the keys make room for the wrong way line and come back after it', () => {
     assert.equal(shown.has('on'), true);
   });
 });
+
+test('a calm drive shows only the keys that drive', () => {
+  withFakeDom(() => {
+    const keys = createDriveKeys({ scored: false, nitro: false });
+    assert.deepEqual(fake(keys.element).byClass('key-chip').map((chip) => chip.textContent), ['WASD']);
+  });
+});

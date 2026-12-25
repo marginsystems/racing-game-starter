@@ -1,7 +1,7 @@
 import type { ChaseView } from '../camera/chase-camera.ts';
 import { UNIT_CHOICES, UNITS, speedUnit, type Units } from '../units.ts';
 import { createAudioControl, type AudioControl } from './audio-control.ts';
-import { CONTROL_LINES, drawControls } from './controls-list.ts';
+import { controlLines, drawControls } from './controls-list.ts';
 import { make, makeButton } from './dom.ts';
 import { FRAME_RATE_STORAGE_KEY, frameRateWanted } from './frame-rate.ts';
 import { createQualityControl, type QualityControl } from './quality-control.ts';
@@ -92,7 +92,7 @@ export function createSettingsPanel({ storage, tiers }: SettingsOptions): Settin
     row('Radio', station), row('Song', song), row('Graphics', quality.element), row('Frame rate', frames.element),
   );
   const controls = make('div', 'settings-page');
-  controls.append(drawControls('controls-list', CONTROL_LINES));
+  controls.append(drawControls('controls-list', controlLines()));
   const pages = make('div', 'settings-pages');
   pages.append(game, controls);
   element.append(head, pages);

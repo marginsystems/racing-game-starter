@@ -3,7 +3,5 @@
   "tagline": "Night drift racing in the rain",
   "paint": "#d8dde3",
   "rain": true,
-  "track": "city",
-  "speed": 1,
-  "nitro": 1
+  "track": "city"
 }

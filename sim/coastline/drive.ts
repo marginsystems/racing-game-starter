@@ -232,7 +232,7 @@ export function driveCar(car: CarState, input: CarInput, offRoad: boolean, dt: n
 
   const canIgnite = car.boostCooldown <= 0 && car.boost >= CAR.boostMinToFire;
   const canContinue = car.boosting && car.boost > CAR.nearZero;
-  const boosting = input.boost && input.throttle > 0.1 && (canContinue || canIgnite);
+  const boosting = tune.boostScale > 0 && input.boost && input.throttle > 0.1 && (canContinue || canIgnite);
   const slideThrust = car.drifting ? handling.driftThrust : 1;
   const thrust = (powerOver ? CAR.donutThrust : slideThrust) * (1 - CAR.damagedPullLoss * car.damage);
   const wantedSpeed = driveAcceleration(input, forward, boosting, thrust, options, dt);

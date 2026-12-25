@@ -101,6 +101,7 @@
 .menu-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 16px; }
 .keys { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; color: var(--dim); }
 .menu .keys { margin-top: 16px; }
+.keys:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, auto); }
 .keys li { display: inline-flex; align-items: center; gap: 6px; }
 
 .hud[data-loading='world'] :is(.tracks, .paints) { opacity: 0.45; pointer-events: none; }

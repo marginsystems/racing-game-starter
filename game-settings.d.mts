@@ -5,7 +5,11 @@ export const SKY_NAMES: readonly ['sunrise', 'day', 'sunset', 'night', 'day-to-n
 export type SkyName = (typeof SKY_NAMES)[number];
 export type CityLight = 'sunset' | 'night';
 
+export const MODE_NAMES: readonly ['race', 'drive'];
+export type ModeName = (typeof MODE_NAMES)[number];
+
 export const LIMITS: { readonly speed: readonly [number, number]; readonly nitro: readonly [number, number] };
+export const MODE_POWER: Readonly<Record<ModeName, { readonly speed: number; readonly nitro: number }>>;
 
 export interface SettingRule {
   readonly takes: string;

@@ -1,4 +1,5 @@
-import { drawControls, RACE_HINTS } from './controls-list.ts';
+import type { Play } from '../game.ts';
+import { drawControls, raceHints } from './controls-list.ts';
 
 export const DRIVE_KEYS = { movingKmh: 15, seconds: 5 } as const;
 
@@ -13,8 +14,8 @@ export interface DriveKeys {
   step(view: DriveKeysView, dt: number): void;
 }
 
-export function createDriveKeys(): DriveKeys {
-  const element = drawControls('keys drive-keys on', RACE_HINTS);
+export function createDriveKeys(play?: Play): DriveKeys {
+  const element = drawControls('keys drive-keys on', raceHints(play));
   let driven = 0, known = false;
   return {
     element,

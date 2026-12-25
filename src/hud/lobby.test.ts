@@ -41,3 +41,15 @@ test('the lobby shows the name and the tagline from game.json, sized by the long
     assert.equal(lobby.byClass('tagline')[0]?.textContent, GAME.tagline);
   });
 });
+
+test('the button says Race in a race and Drive in a calm drive, before and after loading', () => {
+  for (const [play, word] of [[{ scored: true, nitro: true }, 'Race'], [{ scored: false, nitro: false }, 'Drive']] as const) withFakeDom(() => {
+    const lobby = createLobby({ tracks: [], current: 'city', paints: [], paint: 'game', courseOf: () => null, play }), start = fake(lobby.element).byClass('start')[0];
+    assert.equal(start?.attributes.get('aria-label'), word);
+    lobby.setReady(false);
+    assert.equal(start?.attributes.get('aria-label'), 'Loading');
+    lobby.setReady(true);
+    assert.equal(start?.attributes.get('aria-label'), word);
+    assert.ok(start?.textContent.includes(word));
+  });
+});

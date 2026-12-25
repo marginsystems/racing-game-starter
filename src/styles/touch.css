@@ -53,6 +53,10 @@
 @media (pointer: coarse) and (orientation: portrait) {
   .touch-cluster.drive { display: grid; grid-template: 50px var(--pedal) / min(58px, 17vw) var(--pedal); align-items: stretch; }
   .touch-cluster.drive .touch-button { min-width: 0; height: auto; }
+  .touch-button[data-code='ShiftLeft'] { grid-area: 1 / 1; }
+  .touch-button[data-code='Space'] { grid-area: 1 / 2; }
+  .touch-button[data-code='ArrowDown'] { grid-area: 2 / 1; }
+  .touch-button[data-code='ArrowUp'] { grid-area: 2 / 2; }
   .damage { align-self: flex-start; }
   .callouts { top: calc(var(--ceiling) + 178px); }
 }

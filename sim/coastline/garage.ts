@@ -96,7 +96,7 @@ export function carSetup({ speed, nitro }: CarPower): CarSetup {
       accelScale: tune.accelScale * speed,
       speedScale: speed,
       boostScale: tune.boostScale * push,
-      boostDrainScale: tune.boostDrainScale / nitro,
+      boostDrainScale: nitro > 0 ? tune.boostDrainScale / nitro : tune.boostDrainScale,
       boostRechargeScale: tune.boostRechargeScale * push,
     },
   };

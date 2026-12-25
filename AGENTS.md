@@ -21,7 +21,8 @@ A 3D drift racing game on Three.js and TypeScript, built with Vite. It has two c
 | Another car colour | `paint`, a hex colour such as `"#e8102a"` |
 | Dry road | `"rain": false` |
 | Another place | `"track": "mirage"`, a coast road by the sea. `"city"` is a city. Both stay in the menu; this is the one that opens first. |
-| A faster or slower car | `speed`, from 0.7 to 1.5. 1 is stock, 1.3 is 30% more top speed and power. The speed dial grows with it. |
+| A calm drive, no race | `"mode": "drive"`. No countdown, lap clock, score, drift points or damage number, no nitro, and a slower, softer car: 83 mph instead of 139. The button in the menu says Drive. `speed` and `nitro` go first when they are there, so leave them out for the calm car. `"race"` is the game without the setting. |
+| A faster or slower car | `speed`, from 0.6 to 1.5. 1 is stock, 1.3 is 30% more top speed and power. The speed dial grows with it. |
 | More or less nitro | `nitro`, from 0.5 to 8. A full tank lasts that many times as long. It also pushes harder and fills faster: twice as much at 4. |
 | Another time of day | `sky`: `"sunrise"`, `"day"`, `"sunset"`, `"night"` or `"day-to-night"`. It holds on both courses, for the whole lap. |
 
@@ -38,7 +39,7 @@ What each `sky` shows:
 
 The city's light is baked at night, so it has no day. On the coast it rains only at night: by day the road there is dry whatever `rain` says. Leave `sky` out when nobody asked for a time of day: with `"night"` the coast is dark for the whole lap.
 
-"Make it faster, more nitro, sunset instead of night" is `"speed": 1.3, "nitro": 4, "sky": "sunset"`, and `"rain": false` if the road should be dry. "A quiet road by the sea at sunrise" is `"track": "mirage", "sky": "sunrise"`.
+"Make it faster, more nitro, sunset instead of night" is `"speed": 1.3, "nitro": 4, "sky": "sunset"`, and `"rain": false` if the road should be dry. "A calm drive by the sea at sunrise, no rain, no traffic, red car" is `"mode": "drive", "track": "mirage", "sky": "sunrise", "rain": false, "paint": "#e8102a"`. There is never any traffic: no other car is on either course.
 
 - Other sky colours in the city: `src/render/time-of-day.ts`. Each entry of `TIMES_OF_DAY` holds the sun, the sky from top to horizon, the glow, the clouds, the fog and the picture's colours.
 - Other sky colours on the coast: `DAY` and `NIGHT` in `src/world/mirage/sky.ts`, and `LOW_SUN` in `src/world/mirage/low-sun.ts` for sunrise and sunset. Keep the direction of each sun: the shadows are baked for it. `TURN` in `sim/mirage/world.ts` says where the lap from day to night changes.

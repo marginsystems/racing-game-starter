@@ -49,7 +49,7 @@ import { between } from './world/random.ts';
 import { chooseVenue, VENUE_STORAGE_KEY, venueAddress, venueById, VENUES, type VenueId, type VenueInfo } from './world/venue.ts';
 import { treeDetailMetres } from './render/quality/tree-detail-metres.ts';
 import { applyQualityTier } from './apply-quality.ts';
-import { GAME } from './game.ts';
+import { GAME, PLAY } from './game.ts';
 
 const STEP = 1 / 120;
 const MAX_STEPS_PER_FRAME = 12;
@@ -267,19 +267,25 @@ async function boot(): Promise<void> {
     hud.setMode('lobby');
   }
 
-  function startCountdown(): void {
+  function startRun(): void {
     camera.setMode('chase', car);
     stage.resetShutter();
     void scenes.loadCockpit(() => selectedPaint);
+    if (!PLAY.scored) { startDriving(); return; }
     mode = 'countdown';
     countdown = COUNTDOWN_SECONDS + COUNTDOWN_LEAD_SECONDS;
     countdownShown = COUNTDOWN_SECONDS + 1;
     hud.setMode('countdown');
   }
 
+  function startDriving(): void {
+    mode = 'racing';
+    hud.setMode('racing');
+  }
+
   const advance = (): void => {
     if (venueChange.busy) return;
-    if (mode === 'boot' || mode === 'lobby') { audio.unlock(); audio.play('ui-click', MIX.uiClick); startCountdown(); }
+    if (mode === 'boot' || mode === 'lobby') { audio.unlock(); audio.play('ui-click', MIX.uiClick); startRun(); }
   };
 
   hud.onStart(advance);
@@ -289,7 +295,7 @@ async function boot(): Promise<void> {
     fade: () => new Promise((resolve) => window.setTimeout(resolve, SCENE_FADE_MS)),
     leave(restart) {
       enterLobby();
-      if (restart) startCountdown();
+      if (restart) startRun();
       camera.snapAfterRespawn(car);
     },
   });
@@ -347,8 +353,7 @@ async function boot(): Promise<void> {
   resetRace();
   finishBoot(window, audio, enterLobby, capture !== null);
   if (capture) {
-    mode = 'racing';
-    hud.setMode('racing');
+    startDriving();
     const startMetres = capture === 'drift' ? 0 : captureStartMetres(window.location.search);
     const startKmh = captureStartKmh(window.location.search);
     if (startMetres > 0 || startKmh > 0) { moveAlongTrack(car, active.track, startMetres); launchAt(startKmh); drive.reset(car); previous = { x: car.x, z: car.z, yaw: car.yaw }; }
@@ -406,7 +411,7 @@ async function boot(): Promise<void> {
     drive.step(car, input, active.track, STEP, rainStrength * ROAD.rainGripLoss, active.venue.fixtures);
     if (drive.ride.rescued) backOnTrack();
     const jumped = jumpMeter(drive.ride.flight !== null, drive.ride.rescued, car.distance);
-    if (jumped !== null) hud.toast(`Jump  ${lengthText(UNITS.current, jumped)}`, 'best');
+    if (jumped !== null && PLAY.scored) hud.toast(`Jump  ${lengthText(UNITS.current, jumped)}`, 'best');
 
     if (wallScrape.step(car, STEP, FX.impactSoundFrom)) {
       const contact = bodyContact(car, car.wallNx, car.wallNz);
@@ -436,6 +441,11 @@ async function boot(): Promise<void> {
 
     const driftEvent = stepDriftScore(drift, { slip: car.slip, speed: car.speed, onRoad: car.onRoad, grounded: drive.ride.grounded, impact: car.impact }, STEP);
     if (driftEvent?.kind === 'start') playVaried('chirp', ['tyre-chirp'], SFX_PACE.chirpCooldown, 0.42);
+    const raceEvent = stepRace(race, car.distance, active.track.length, STEP);
+    if (PLAY.scored) score(driftEvent, raceEvent);
+  }
+
+  function score(driftEvent: ReturnType<typeof stepDriftScore>, raceEvent: ReturnType<typeof stepRace>): void {
     if (driftEvent?.kind === 'combo') audio.play('combo-up', 0.6, 0.9 + driftEvent.multiplier * 0.1);
     if (driftEvent?.kind === 'bank' && driftEvent.points > 0) {
       audio.play('score-bank', 0.7);
@@ -444,7 +454,6 @@ async function boot(): Promise<void> {
     }
     if (driftEvent?.kind === 'fail' && driftEvent.lost > 0) loseDrift(false);
 
-    const raceEvent = stepRace(race, car.distance, active.track.length, STEP);
     if (raceEvent?.kind === 'lap') {
       const repaired = mend();
       audio.play(raceEvent.best ? 'best-lap' : 'lap-complete', 0.8);
@@ -545,7 +554,7 @@ async function boot(): Promise<void> {
   function aim(cameraDt: number, dt: number): void {
     seatCamera();
     if (cameraDt > 0) camera.update(stage.camera, car, drawnAt.x, drawnAt.z, drawnAt.yaw, cameraDt, active.carVisual.root.position.y, active.track.relief ? ridePose.grade : 0);
-    scenes.cockpit?.update({ steer: car.steer, rpm: car.rpm, speedKmh: car.speed * METRES_PER_SECOND_TO_KMH, boost: car.boost }, dt);
+    scenes.cockpit?.update({ steer: car.steer, rpm: car.rpm, speedKmh: car.speed * METRES_PER_SECOND_TO_KMH, boost: PLAY.nitro ? car.boost : 0 }, dt);
     const seen = scenes.cockpit?.frame(stage.camera.position, active.carVisual.root, camera.boarding);
     const wreckInView = frontWrecked(car.structure) && active.carVisual.localToWorld(0, CHASE.hoodHeight, CHASE.hoodForward, point).distanceTo(stage.camera.position) < CHASE.hoodClearMetres;
     active.carVisual.showBody((seen?.body ?? true) && !wreckInView);
@@ -618,7 +627,7 @@ async function boot(): Promise<void> {
       resetToTrack(car, active.track);
       const repaired = mend();
       backOnTrack();
-      if (dropDrift(drift) > 0) loseDrift(repaired);
+      if (dropDrift(drift) > 0 && PLAY.scored) loseDrift(repaired);
       else if (repaired) hud.toast('Repaired', 'good');
     }
 
@@ -633,8 +642,7 @@ async function boot(): Promise<void> {
         } else {
           hud.countdown('GO');
           audio.play('countdown-go', MIX.countdownGo);
-          mode = 'racing';
-          hud.setMode('racing');
+          startDriving();
         }
       }
     }
@@ -725,10 +733,10 @@ async function boot(): Promise<void> {
       bestLap: race.bestLap,
       driftPoints: drift.current,
       driftMultiplier: drift.multiplier,
-      driftActive: drift.active,
+      driftActive: PLAY.scored && drift.active,
       total: drift.total,
       bestDrift: drift.best,
-      wrongWay: wrongWaySeconds > WRONG_WAY_DELAY_SECONDS,
+      wrongWay: PLAY.scored && wrongWaySeconds > WRONG_WAY_DELAY_SECONDS,
       courseShare: beside.s / active.track.length,
     }, dt);
 

@@ -66,3 +66,17 @@ test('the repair line comes under the number and goes with the damage', () => {
     assert.equal(damage.byClass('damage-share')[0]?.classes.has('bad'), false);
   });
 });
+
+test('a calm drive has no damage number and no nitro on the dial, and still says what repairs the car', () => {
+  withFakeDom(() => {
+    const parts = (scored: boolean, nitro: boolean): readonly unknown[] => {
+      const cluster = createSpeedCluster(false, { scored, nitro }), element = fake(cluster.element), damage = fake(cluster.damage);
+      cluster.sweep(VIEW, 1 / 60);
+      cluster.write({ ...VIEW, damage: 0.8 });
+      return [element.byClass('nitro').length, element.byClass('nitro-icon').length, damage.byClass('damage-share').length, damage.textContent];
+    };
+    assert.deepEqual(parts(true, true), [2, 1, 1, 'Damage 80%R repairs']);
+    assert.deepEqual(parts(false, false), [0, 0, 0, 'R repairs']);
+    assert.deepEqual(parts(false, true), [2, 1, 0, 'R repairs']);
+  });
+});

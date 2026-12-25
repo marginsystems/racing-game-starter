@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LIMITS } from '../../game-settings.mjs';
+import { LIMITS, MODE_POWER } from '../../game-settings.mjs';
 import { seededRandom } from '../../src/world/random.ts';
 import { createCar, IDLE_INPUT, type CarInput } from '../car.ts';
 import { createKeyboardDriver } from '../circuit-driver.ts';
@@ -41,6 +41,18 @@ test('the nitro setting makes the boost push harder and last longer', () => {
   const stock = sprint(STOCK_POWER, 4, true), more = sprint({ speed: 1, nitro: 2 }, 4, true);
   assert.ok(more.top > stock.top + 4, `${stock.top} to ${more.top}`);
   assert.ok(more.boosted > stock.boosted + 0.5, `${stock.boosted} to ${more.boosted}`);
+});
+
+test('a car without nitro does not fire it, however full the tank', () => {
+  const held = sprint({ speed: 1, nitro: 0 }, 6, true), left = sprint({ speed: 1, nitro: 0 }, 6, false);
+  assert.equal(held.boosted, 0);
+  assert.equal(held.top, left.top);
+});
+
+test('a calm drive tops out near 134 km/h and pulls away more softly than a race', () => {
+  const calm = sprint(MODE_POWER.drive, 40, true), topKmh = calm.top * 3.6;
+  assert.ok(topKmh > 125 && topKmh < 145, `${topKmh}`);
+  assert.ok(sprint(MODE_POWER.drive, 3, true).top < sprint(MODE_POWER.race, 3, false).top * 0.7);
 });
 
 function brakingMetres(power: CarPower): number {

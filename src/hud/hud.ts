@@ -1,4 +1,5 @@
 import type { TrackLayout } from '../../sim/track.ts';
+import { PLAY } from '../game.ts';
 import type { ChaseView } from '../camera/chase-camera.ts';
 import { settledArea, type ScreenArea } from '../camera/menu-view.ts';
 import { springEasing, springSeconds, UI_SPRINGS } from '../ui-spring.ts';
@@ -120,7 +121,7 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
   settings.onFrameRate((on) => frameRate.show(on));
   root.append(
     make('div', 'shade'), make('div', 'corner-shade'), swipe,
-    corner('top-left', lap.element, frameRate.element), corner('top-right', score.element), corner('bottom-left', radio.element, map.element), corner('bottom-right', cluster.damage, cluster.element),
+    corner('top-left', ...(PLAY.scored ? [lap.element] : []), frameRate.element), corner('top-right', ...(PLAY.scored ? [score.element] : [])), corner('bottom-left', radio.element, map.element), corner('bottom-right', cluster.damage, cluster.element),
     callouts.element, ...(driveKeys ? [driveKeys.element] : []), callouts.countdownElement, lobby.element, pause.element, settings.element, make('div', 'curtain'),
   );
 
@@ -169,7 +170,7 @@ export function createHud(root: HTMLElement, { course: first, courses: options, 
       arrange();
       if (next === 'paused') {
         callouts.clear();
-        pause.describe(pauseDetail(nameOf(course), last));
+        pause.describe(pauseDetail(nameOf(course), PLAY.scored ? last : null));
         pause.focus('resume');
       }
       if (before !== 'paused' && (next === 'countdown' || (next === 'racing' && before !== 'countdown'))) radio.show();

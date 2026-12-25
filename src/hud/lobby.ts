@@ -1,7 +1,7 @@
 import { titleOf } from '../../first-screen.mjs';
-import { GAME } from '../game.ts';
+import { GAME, PLAY, type Play } from '../game.ts';
 import type { CourseShape } from './course-map.ts';
-import { drawControls, LOBBY_HINTS } from './controls-list.ts';
+import { drawControls, lobbyHints } from './controls-list.ts';
 import { make, makeButton } from './dom.ts';
 import { createPaintPicker, type PaintOption, type PaintPicker } from './paint-picker.ts';
 import { createSwapText } from './swap-text.ts';
@@ -13,6 +13,7 @@ export interface LobbyOptions {
   readonly paints: readonly PaintOption[];
   readonly paint: string;
   readonly courseOf: (id: string) => CourseShape | null;
+  readonly play?: Play;
 }
 
 export interface Lobby {
@@ -35,25 +36,25 @@ function gameTitle(): HTMLElement {
   return title;
 }
 
-export function createLobby({ tracks, current, paints: colours, paint, courseOf }: LobbyOptions): Lobby {
+export function createLobby({ tracks, current, paints: colours, paint, courseOf, play = PLAY }: LobbyOptions): Lobby {
   const element = make('section', 'menu lobby'), title = gameTitle();
   const picker = createTrackPicker(tracks, current, courseOf), paints = createPaintPicker(colours, paint);
   picker.element.hidden = tracks.length < 2;
   const startHandlers: (() => void)[] = [], settingsHandlers: (() => void)[] = [];
-  const startLabel = createSwapText('start-label', 'Race');
-  const start = makeButton({ className: 'primary start', label: 'Race', text: startLabel.element }, () => { for (const handler of startHandlers) handler(); });
+  const startWord = play.scored ? 'Race' : 'Drive', startLabel = createSwapText('start-label', startWord);
+  const start = makeButton({ className: 'primary start', label: startWord, text: startLabel.element }, () => { for (const handler of startHandlers) handler(); });
   start.disabled = true;
   const settings = makeButton({ className: 'secondary', label: 'Settings', icon: 'settings', text: 'Settings' }, () => { for (const handler of settingsHandlers) handler(); });
   const actions = make('div', 'menu-actions');
   actions.append(start, settings);
-  element.append(title, make('p', 'tagline', GAME.tagline), picker.element, paints.element, actions, drawControls('keys', LOBBY_HINTS));
+  element.append(title, make('p', 'tagline', GAME.tagline), picker.element, paints.element, actions, drawControls('keys', lobbyHints(play)));
   return {
     element, title, picker, paints,
     setBusy(busy) { paints.element.inert = picker.element.inert = busy; },
     setReady(ready) {
       start.disabled = !ready;
-      startLabel.set(ready ? 'Race' : 'Loading');
-      start.setAttribute('aria-label', ready ? 'Race' : 'Loading');
+      startLabel.set(ready ? startWord : 'Loading');
+      start.setAttribute('aria-label', ready ? startWord : 'Loading');
     },
     focusSettings() { settings.focus(); },
     onStart(handler) { startHandlers.push(handler); },

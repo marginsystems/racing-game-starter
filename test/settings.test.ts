@@ -123,7 +123,7 @@ test('a sky the city does not have is told in the last line, and the other skies
 test('a value no setting takes stops the script with a plain line, and the page stays as it was', async () => {
   await packedGame(async ({ folder, run, renewed }) => {
     await writeFile(join(folder, 'game.json'), JSON.stringify({ ...settings, sky: 'noon', speed: 3 }));
-    await assert.rejects(run(), { code: 1, stdout: '', stderr: 'game.json has "noon" for "sky". It takes "sunrise", "day", "sunset", "night" or "day-to-night".\ngame.json has 3 for "speed". It takes a number from 0.7 to 1.5.\nNothing was changed.\n' });
+    await assert.rejects(run(), { code: 1, stdout: '', stderr: 'game.json has "noon" for "sky". It takes "sunrise", "day", "sunset", "night" or "day-to-night".\ngame.json has 3 for "speed". It takes a number from 0.6 to 1.5.\nNothing was changed.\n' });
     assert.equal(await readFile(join(folder, 'dist/index.html'), 'utf8'), page);
     assert.deepEqual(await renewed(), [false, false, false]);
   });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TOUCH_BUTTONS } from './touch-controls.ts';
+import { TOUCH_BUTTONS, touchButtons } from './touch-controls.ts';
 
 test('touch buttons drive the car through the keyboard codes', () => {
   const codes = TOUCH_BUTTONS.map((button) => button.code);
@@ -13,4 +13,11 @@ test('steering, throttle and brake are held, menu actions are tapped', () => {
     const held = button.cluster === 'steer' || button.cluster === 'drive';
     assert.equal(button.action, held ? 'hold' : 'tap', button.label);
   }
+});
+
+test('a calm drive has no drift button, and a nitro button only with a nitro', () => {
+  const labels = (scored: boolean, nitro: boolean): string[] => touchButtons({ scored, nitro }).filter((button) => button.cluster === 'drive').map((button) => button.label);
+  assert.deepEqual(labels(true, true), ['Nitro', 'Drift', 'Brake', 'Gas']);
+  assert.deepEqual(labels(false, false), ['Brake', 'Gas']);
+  assert.deepEqual(labels(false, true), ['Nitro', 'Brake', 'Gas']);
 });
