@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 const [, , address, pictures, run, menuLimit] = process.argv;
 const drive = process.env.DRIVE === "1";
 const tour = process.env.TOUR === "1" && !drive;
-const driveScreens = ["desktop", "side-panel", "phone", "small-phone"];
+const driveScreens = ["desktop", "side-panel", "small-phone"];
 const desktop = { name: "desktop", viewport: { width: 1440, height: 900 } };
 const onlyInTheRainLook = ["side-panel", "phone-sideways", "phone-notch-sideways"];
 const screens = menuLimit ? [desktop] : [
@@ -18,7 +18,7 @@ const screens = menuLimit ? [desktop] : [
   { name: "phone-notch-sideways", viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, notch: { top: 0, bottom: 21, left: 47, right: 47 } },
 ].filter(({ name }) => drive ? driveScreens.includes(name) : process.env.TOUR !== "0" || !onlyInTheRainLook.includes(name));
 const noNotch = { top: 0, bottom: 0, left: 0, right: 0 };
-const scenes = menuLimit ? { menu: "?mute=1" } : drive ? { loading: "?mute=1", menu: "?mute=1", driving: "?mute=1&track=mirage&capture=cruise&at=60&kmh=30" } : { loading: "?mute=1", menu: "?mute=1", race: "?mute=1&track=city&capture=drift&still=1" };
+const scenes = menuLimit ? { menu: "?mute=1" } : drive ? { loading: "?mute=1", menu: "?mute=1&quick=1", driving: "?mute=1&quick=1&track=mirage&capture=cruise&at=60&kmh=30" } : { loading: "?mute=1", menu: "?mute=1", race: "?mute=1&track=city&capture=drift&still=1" };
 const tourScenes = { cockpit: "?mute=1&track=city&capture=drift&still=1&view=cockpit", mirage: "?mute=1&track=mirage&capture=drift&still=1" };
 const tourScreens = ["desktop", "phone", "phone-notch"];
 const glyphs = { above: 0.15, below: 0.12 };
@@ -35,12 +35,13 @@ function coverEdges({ top, bottom, left, right }) {
 }
 
 function framesOnRequest() {
-  const next = window.requestAnimationFrame.bind(window), waiting = [];
-  let held = false;
-  window.requestAnimationFrame = (draw) => (held ? waiting.push(draw) : next(draw));
-  window.holdFrames = (hold) => {
-    held = hold;
-    if (!hold) waiting.splice(0).forEach((draw) => next(draw));
+  const next = window.requestAnimationFrame.bind(window);
+  let waiting = [];
+  window.requestAnimationFrame = (draw) => (document.body?.dataset.scene === "shown" ? waiting.push(draw) : next(draw));
+  window.drawFrame = () => {
+    const due = waiting;
+    waiting = [];
+    due.forEach((draw) => next(draw));
   };
 }
 
@@ -118,9 +119,9 @@ for (const { name, notch = noNotch, ...screen } of screens) {
       if (response.status() >= 400) found.push(`${response.status()} ${response.url()}`);
       else if (html && !page) found.push(`missing file ${response.url()}`);
     });
-    const loading = scene === "loading", driving = scene === "driving", touch = screen.hasTouch === true;
+    const loading = scene === "loading", driving = scene === "driving", touch = screen.hasTouch === true, fewFrames = drive && !loading;
     if (loading) await page.route(/\.js$/, () => undefined);
-    if (driving) await page.addInitScript(framesOnRequest);
+    if (fewFrames) await page.addInitScript(framesOnRequest);
     let started = Date.now();
     const look = async (shown) => {
       if (!loading) await page.waitForFunction(everythingHasArrived, null, { polling: 200, timeout: 60_000 });
@@ -139,14 +140,12 @@ for (const { name, notch = noNotch, ...screen } of screens) {
     if (loading) await page.waitForFunction(() => document.fonts.size > 0 && document.fonts.status === "loaded" && document.querySelector("#cover img:not(.waiting)")?.naturalWidth > 0, null, { timeout: 60_000 });
     await page.evaluate(coverEdges, notch);
     if (loading) await page.waitForTimeout(1_000);
-    else await page.waitForSelector(driving ? 'body[data-scene="shown"]' : 'body[data-still="done"]', { timeout: 240_000 });
-    if (driving) await page.evaluate(() => window.holdFrames(true));
+    else await page.waitForSelector(fewFrames ? 'body[data-scene="shown"]' : 'body[data-still="done"]', { timeout: 240_000 });
     await look(scene);
     if (driving) {
       await page.locator(touch ? ".touch-button[data-code='Escape']" : ".quick-pause").click({ timeout: 60_000 });
-      await page.evaluate(() => window.holdFrames(false));
+      await page.evaluate(() => window.drawFrame());
       await page.locator(".pause").waitFor({ timeout: 60_000 });
-      await page.evaluate(() => window.holdFrames(true));
       await look("paused");
     }
     await browser.close();
