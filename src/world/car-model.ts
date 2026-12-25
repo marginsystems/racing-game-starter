@@ -18,6 +18,7 @@ import { loadMarks } from './car-marks.ts';
 import { createPaintShop } from './car-paint.ts';
 import { CARBON, CLEAR, LENS, TAIL_LAMP, UNDERTRAY } from './car-rear.ts';
 import { createExhaustBackfire, EXHAUST_OUTLET_NAMES } from './exhaust-backfire.ts';
+import { lampGlass, lampsWhole, roadGlow, stepLamp } from './headlamps.ts';
 import { lightConeGeometry, lightConeMaterial } from './light-cone.ts';
 import { loadModels } from './load-models.ts';
 import { contactShadowTexture, headlightBeamTexture, radialGlowTexture, tailGlowTexture } from './textures.ts';
@@ -239,9 +240,10 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
     material, strength: CAR_LOOK.environmentScale * (material.name === 'Glass' ? CAR_LOOK.glassReflection : 1),
   }));
   const reflections = vehicleReflections(reflectiveFinishes);
+  const lampLevel = { value: new THREE.Vector2(1, 1) };
   const dressings: Readonly<Record<string, Dressing>> = {
     Paint: paintShop.dressing, Accent: CARBON, Taillight: LENS, BrakeLens: LENS, Undertray: UNDERTRAY,
-    TailCore: CLEAR, ReverseLight: CLEAR, Optic: CLEAR, Headlight: CLEAR, Caliper: CLEAR,
+    TailCore: CLEAR, ReverseLight: CLEAR, Optic: CLEAR, Headlight: lampGlass(lampLevel), Caliper: CLEAR,
     Bumper: CLEAR, TipHousing: CLEAR, TipMetal: CLEAR, Soot: CLEAR, Slat: CLEAR,
   };
   for (const material of coated) coat(material, coatUniforms, dressings[material.name] ?? BARE);
@@ -293,16 +295,15 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
   applyPaint(initialPaintId);
 
   const lamps: THREE.SpotLight[] = [];
-  const cones: THREE.Mesh[] = [];
+  const cones: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
   const coneGeometry = lightConeGeometry(CAR_LOOK.beamConeRadius, CAR_LOOK.beamConeLength).rotateX(-Math.PI / 2);
-  const coneMaterial = lightConeMaterial(CAR_LOOK.beamColour, CAR_LOOK.beamConeStrength);
   for (const side of [-1, 1]) {
     const lamp = new THREE.SpotLight(0xfff2dc, CAR_LOOK.headlampIntensity, CAR_LOOK.headlampReach, CAR_LOOK.headlampAngle, CAR_LOOK.headlampPenumbra, CAR_LOOK.headlampDecay);
     lamp.position.set(side * CAR_LOOK.headlampX, CAR_LOOK.headlampY, CAR_LOOK.headlampZ);
     lamp.target.position.set(side * CAR_LOOK.headlampAim[0], CAR_LOOK.headlampAim[1], CAR_LOOK.headlampAim[2]);
     chassis.add(lamp, lamp.target);
     lamps.push(lamp);
-    const cone = new THREE.Mesh(coneGeometry, coneMaterial);
+    const cone = new THREE.Mesh(coneGeometry, lightConeMaterial(CAR_LOOK.beamColour, CAR_LOOK.beamConeStrength));
     cone.position.set(side * CAR_LOOK.headlampX, CAR_LOOK.headlampY, CAR_LOOK.headlampZ - 0.3);
     cone.rotation.x = 0.03;
     cone.layers.set(UNREFLECTED_LAYER);
@@ -336,6 +337,7 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
   const beamMaterial = new THREE.MeshBasicMaterial({
     map: headlightBeamTexture(),
     color: new THREE.Color().setRGB(...CAR_LOOK.beamColour),
+    vertexColors: true,
     transparent: true,
     opacity: CAR_LOOK.beamOpacity,
     blending: THREE.AdditiveBlending,
@@ -344,10 +346,7 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
     polygonOffsetFactor: -6,
     polygonOffsetUnits: -6,
   });
-  const beam = new THREE.Mesh(
-    new THREE.PlaneGeometry(...CAR_LOOK.beamSize).rotateX(-Math.PI / 2).rotateY(Math.PI),
-    beamMaterial,
-  );
+  const pool = roadGlow(...CAR_LOOK.beamSize), beam = new THREE.Mesh(pool.geometry, beamMaterial);
   beam.position.set(0, CAR_LOOK.overlayHeight, CAR_LOOK.beamStartZ + CAR_LOOK.beamSize[1] / 2);
   beam.layers.set(UNREFLECTED_LAYER);
 
@@ -417,19 +416,23 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
       const targetConeScale = clamp((wallAheadMetres - CAR_LOOK.headlampZ) / CAR_LOOK.beamConeLength, CAR_LOOK.coneMinScale, 1);
       beamLengthScale = Math.min(damp(beamLengthScale, targetBeamScale, CAR_LOOK.beamDampRate, dt), targetBeamScale);
       coneLengthScale = Math.min(damp(coneLengthScale, targetConeScale, CAR_LOOK.beamDampRate, dt), targetConeScale);
-      for (const lamp of lamps) lamp.intensity = CAR_LOOK.headlampIntensity * lampScale * daylightBeam;
+      const working = lampsWhole(car.structure), { value: glass } = lampLevel;
+      const right = stepLamp(glass.x, working[0], dt), left = stepLamp(glass.y, working[1], dt);
+      if (right !== glass.x || left !== glass.y) pool.setLamps(right, left);
+      glass.set(right, left);
+      lamps.forEach((lamp, i) => { lamp.intensity = CAR_LOOK.headlampIntensity * lampScale * daylightBeam * (i === 0 ? right : left); });
       poolLevel = damp(poolLevel, ride?.grounded === false ? 0 : 1, CAR_LOOK.poolFadeRate, dt);
-      beam.visible = beamLengthScale > CAR_LOOK.beamHideThreshold;
+      beam.visible = beamLengthScale > CAR_LOOK.beamHideThreshold && right + left > 0;
       beam.scale.z = beamLengthScale;
       beam.position.z = CAR_LOOK.beamStartZ + (CAR_LOOK.beamSize[1] * beamLengthScale) / 2;
       beamMaterial.opacity = CAR_LOOK.beamOpacity * beamAlpha * daylightBeam * poolLevel;
       const showCones = coneLengthScale > CAR_LOOK.beamHideThreshold;
-      for (const cone of cones) {
-        cone.visible = showCones;
+      cones.forEach((cone, i) => {
+        const level = i === 0 ? right : left, strength = cone.material.uniforms['uStrength'];
+        cone.visible = showCones && level > 0;
         cone.scale.z = coneLengthScale;
-      }
-      const coneStrength = coneMaterial.uniforms['uStrength'];
-      if (coneStrength) coneStrength.value = CAR_LOOK.beamConeStrength * lampScale * daylightBeam;
+        if (strength) strength.value = CAR_LOOK.beamConeStrength * lampScale * daylightBeam * level;
+      });
       if (car.gear > lastGear && car.forwardSpeed > CAR_LOOK.backfireMinSpeed && input.throttle > CAR_LOOK.backfireUpshiftThrottle) {
         shiftSquat = -CAR_LOOK.shiftSquatPitch;
       }
