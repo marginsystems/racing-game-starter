@@ -7,6 +7,8 @@ const RIDE = {
   wheelRatio: 1.35, glance: 0.42, lean: 0.005, tint: 0.76,
 } as const;
 
+export const CABIN = 'Cabin';
+
 export function cockpit(chassis: T.Group) {
   const shell = new T.Group();
   chassis.add(shell);
@@ -17,7 +19,7 @@ export function cockpit(chassis: T.Group) {
   steering.rotation.x = 0.36;
   const fabric = 0x232834, piping = 0xe17f35, ivory = 0xe5dfcb, leather = 0x101319;
   const visor = new T.MeshPhysicalMaterial({ color: 0x233647, metalness: 0.55, roughness: 0.18, clearcoat: 1 });
-  const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.63 });
+  const paint = new T.MeshStandardMaterial({ name: CABIN, vertexColors: true, roughness: 0.63 });
   const oval = (parent: T.Group, colour: number, x: number,y: number,z: number,w: number,h: number,d: number, tilt = 0) => {
     const geo = new T.SphereGeometry(1,32,20);
     const rgb = new T.Color(colour);
@@ -52,7 +54,9 @@ export function cockpit(chassis: T.Group) {
       group.remove(part);
       return part.geometry.applyMatrix4(part.matrix);
     });
-    group.add(new T.Mesh(mergeGeometries(geometries),paint));
+    const mesh = new T.Mesh(mergeGeometries(geometries),paint);
+    if (group === shell) mesh.name = CABIN;
+    group.add(mesh);
     for (const geometry of geometries) geometry.dispose();
   }
   const shield = new T.Mesh(new T.SphereGeometry(1,48,24),visor);

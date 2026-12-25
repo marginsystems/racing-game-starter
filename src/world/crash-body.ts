@@ -3,55 +3,73 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CHASSIS, type Chassis, type Panel } from '../../sim/chassis.ts';
 import { DT } from '../../sim/clock.ts';
 import { clamp } from '../../sim/math.ts';
+import { cutMesh, type Cut, type CutMesh, type CutSection } from './panel-cut.ts';
 
 export type Section = Panel | 'hood' | 'windshield' | 'fixed';
 const TRIM = {
-  end: 0.824, edge: 0.745, sill: 0.31, upper: 0.63, sideTop: 0.88,
-  hoodMinZ: 1.32, hoodMinY: 0.51, hoodMaxX: 0.84, hoodHingeY: 0.84, hoodHingeZ: 1.32,
+  tailEnd: 0.75, edge: 0.745, sill: 0.31, upper: 0.63, sideTop: 0.88,
+  hoodMinZ: 1.32, hoodMaxZ: 2, hoodMinY: 0.6, hoodMaxX: 0.46, hoodHingeY: 0.84, hoodHingeZ: 1.32,
   hoodCrushStart: 0.14, hoodMaxPitch: 0.92, hoodLift: 0.08,
   height: 0.39, sag: 0.23, tilt: 0.14, trail: 0.08, flare: 0.26, crease: 0.1,
-  rail: 0x282830, low: 0.235, width: 0.58, railLength: 3.78, crossbar: 1.75,
+  noseEnd: 0.74, noseTop: 0.9, sideFrom: -1.03, sideTo: -0.29, bars: 10, retreat: 0.3,
+  rail: 0x282830, low: 0.235, width: 0.58, railLength: 3.38, crossbar: 1.58, beam: 1.7, brace: 1.54, braceWidth: 1.16,
 } as const;
 
-export function frameGeometry() {
-  const rails: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) {
-    rails.push(new THREE.BoxGeometry(0.106, 0.121, TRIM.railLength).translate(s * TRIM.width, TRIM.low, 0));
-    rails.push(new THREE.BoxGeometry(TRIM.crossbar, 0.132, 0.128).translate(0, 0.346, s * 1.91));
-    rails.push(new THREE.BoxGeometry(1.48, 0.096, 0.178).translate(0, TRIM.low, s * 1.23));
-    rails.push(new THREE.BoxGeometry(0.092, 0.138, 2.08).translate(s * 0.786, 0.335, 0));
-    rails.push(new THREE.BoxGeometry(1.29, 0.175, 0.065).translate(0, 0.509, s * 1.738));
+type FrameSection = 'nose' | 'tail' | 'cabin';
+export const CRASH_FRAME = 'CrashFrame';
+
+const from = (axis: Cut['axis'], at: number): Cut => ({ axis, at, side: 1 });
+const upTo = (axis: Cut['axis'], at: number): Cut => ({ axis, at, side: -1 });
+
+function bodySections(length: number): readonly CutSection<Section>[] {
+  const side = [from(1, TRIM.sill), upTo(1, TRIM.sideTop), from(2, TRIM.sideFrom), upTo(2, TRIM.sideTo)];
+  return [
+    { tag: 'hood', cuts: [from(2, TRIM.hoodMinZ), upTo(2, TRIM.hoodMaxZ), from(1, TRIM.hoodMinY), from(0, -TRIM.hoodMaxX), upTo(0, TRIM.hoodMaxX)] },
+    { tag: 'nose', cuts: [from(2, length * TRIM.noseEnd), upTo(1, TRIM.noseTop)] },
+    { tag: 'tail', cuts: [upTo(2, -length * TRIM.tailEnd), upTo(1, TRIM.upper)] },
+    { tag: 'left', cuts: [from(0, TRIM.edge), ...side] },
+    { tag: 'right', cuts: [upTo(0, -TRIM.edge), ...side] },
+  ];
+}
+const WINDSHIELD: readonly CutSection<Section>[] = [{ tag: 'windshield', cuts: [from(2, 0), from(0, -0.76), upTo(0, 0.76)] }];
+
+const materialName = (mesh: THREE.Mesh): string => (Array.isArray(mesh.material) ? mesh.material[0]?.name : mesh.material.name) ?? '';
+
+export function frameGeometry(section: FrameSection): THREE.BufferGeometry {
+  const bars: THREE.BufferGeometry[] = [];
+  const { bars: cuts } = TRIM;
+  if (section === 'cabin') for (const s of [-1, 1]) {
+    bars.push(new THREE.BoxGeometry(0.106, 0.121, TRIM.railLength, 1, 1, cuts).translate(s * TRIM.width, TRIM.low, 0));
+    bars.push(new THREE.BoxGeometry(1.48, 0.096, 0.178, cuts, 1, 1).translate(0, TRIM.low, s * 1.23));
+    bars.push(new THREE.BoxGeometry(0.092, 0.138, 2.08, 1, 1, cuts).translate(s * 0.786, 0.335, 0));
+  } else {
+    const s = section === 'nose' ? 1 : -1;
+    bars.push(new THREE.BoxGeometry(TRIM.crossbar, 0.132, 0.128, cuts, 1, 1).translate(0, 0.346, s * TRIM.beam));
+    bars.push(new THREE.BoxGeometry(TRIM.braceWidth, 0.175, 0.065, cuts, 1, 1).translate(0, 0.509, s * TRIM.brace));
   }
-  const geometry = mergeGeometries(rails);
-  for (const rail of rails) rail.dispose();
+  const geometry = mergeGeometries(bars);
+  for (const bar of bars) bar.dispose();
   return geometry;
 }
 
-export function splitBody(geometry: THREE.BufferGeometry, glass: boolean, length: number) {
-  const index = geometry.index, pos = geometry.getAttribute('position');
-  const groups = new Map<Section, number[]>();
-  for (let i = 0; i < (index?.count ?? pos.count); i += 3) {
-    const a = index?.getX(i) ?? i, b = index?.getX(i + 1) ?? i + 1, c = index?.getX(i + 2) ?? i + 2;
-    const x = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
-    const y = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
-    const z = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
-    let tag: Section = 'fixed';
-    if (glass) {
-      if (z > 0 && Math.abs(x) < 0.76) tag = 'windshield';
-    } else if (Math.abs(z) > length * TRIM.end && y < TRIM.upper) tag = z > 0 ? 'nose' : 'tail';
-    else if (z > TRIM.hoodMinZ && y >= TRIM.hoodMinY && Math.abs(x) < TRIM.hoodMaxX) tag = 'hood';
-    else if (Math.abs(x) > TRIM.edge && y > TRIM.sill && y < TRIM.sideTop && z < -0.29 && z > -1.03) tag = x > 0 ? 'left' : 'right';
-    const list = groups.get(tag) ?? [];
-    list.push(a, b, c);
-    groups.set(tag, list);
-  }
-  return Array.from(groups, ([tag, faces]) => {
-    if (groups.size === 1) return { tag, geometry };
-    const part = new THREE.BufferGeometry();
-    for (const [name, attr] of Object.entries(geometry.attributes)) part.setAttribute(name, attr);
-    part.setIndex(faces);
-    return { tag, geometry: part };
+function crashFrame(): { section: FrameSection; mesh: THREE.Mesh }[] {
+  const steel = new THREE.MeshStandardMaterial({ name: CRASH_FRAME, color: TRIM.rail, roughness: 0.57, metalness: 0.62 });
+  return (['nose', 'tail', 'cabin'] as const).map((section) => {
+    const mesh = new THREE.Mesh(frameGeometry(section), steel);
+    mesh.visible = mesh.matrixAutoUpdate = false;
+    return { section, mesh };
   });
+}
+
+export const splitBody = (geometry: THREE.BufferGeometry, glass: boolean, length: number): CutMesh<Section> => cutMesh(geometry, glass ? WINDSHIELD : bodySections(length), 'fixed');
+
+function bendFrame(frames: readonly { section: FrameSection; mesh: THREE.Mesh }[], crush: Chassis['crush']): void {
+  const nose = crush.nose * TRIM.retreat, tail = crush.tail * TRIM.retreat;
+  for (const { section, mesh } of frames) {
+    if (section === 'cabin') mesh.matrix.makeScale(1, 1, 1 - (nose + tail) / TRIM.railLength).setPosition(0, 0, (tail - nose) / 2);
+    else mesh.matrix.makeTranslation(0, 0, section === 'nose' ? -nose : tail);
+    mesh.matrixWorldNeedsUpdate = true;
+  }
 }
 
 export function panelMotion() {
@@ -142,34 +160,31 @@ export function isChassisArticulated(frame: Chassis | undefined): boolean {
 
 export const frontWrecked = (frame: Chassis | undefined): boolean => frame !== undefined && (frame.crush.nose > TRIM.hoodCrushStart || Boolean(frame.debris.nose || frame.debris.hood));
 
-export function articulateBody(body: THREE.Object3D, includeFallbackFrame = true, bodyLength = 2.27) {
-  const pieces: { tag: Section; mesh: THREE.Mesh }[] = [];
-  const geometry = frameGeometry();
-  const rail = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: TRIM.rail, roughness: 0.57, metalness: 0.62 }));
-  rail.visible = false;
+export function articulateBody(body: THREE.Object3D, bodyLength = 2.27) {
+  const pieces: { tag: Section; mesh: THREE.Mesh }[] = [], frames = crashFrame();
   const intactGroup = new THREE.Group();
   intactGroup.name = 'IntactBody';
   const splitGroup = new THREE.Group();
   splitGroup.name = 'SplitBody';
   splitGroup.visible = false;
-  const originals = [...body.children];
-  body.add(rail, intactGroup, splitGroup);
+  const originals: THREE.Mesh[] = [];
+  body.traverse((child) => { if (child instanceof THREE.Mesh) originals.push(child); });
+  for (const child of originals) if (child.parent !== body) body.attach(child);
+  body.add(intactGroup, splitGroup, ...frames.map(({ mesh }) => mesh));
   for (const child of originals) {
-    if (!(child instanceof THREE.Mesh) || child.geometry === geometry) continue;
     if (child.name === 'HoodSkin') {
       child.matrixAutoUpdate = false;
       pieces.push({ tag: 'hood', mesh: child });
       continue;
     }
-    const matName = Array.isArray(child.material) ? child.material[0]?.name : child.material.name;
-    const sections = splitBody(child.geometry, matName === 'Glass', bodyLength);
-    const [only] = sections;
-    if (sections.length === 1 && only) {
+    const cut = splitBody(child.geometry, materialName(child) === 'Glass', bodyLength), [only] = cut.pieces;
+    if (cut.pieces.length === 1 && only) {
       if (only.tag !== 'fixed') { child.matrixAutoUpdate = false; pieces.push({ tag: only.tag, mesh: child }); }
       continue;
     }
+    child.geometry = cut.whole;
     intactGroup.add(child);
-    for (const { tag, geometry: part } of sections) {
+    for (const { tag, geometry: part } of cut.pieces) {
       const mesh = child.clone(false);
       mesh.geometry = part;
       splitGroup.add(mesh);
@@ -182,9 +197,10 @@ export function articulateBody(body: THREE.Object3D, includeFallbackFrame = true
     const active = isChassisArticulated(frame);
     intactGroup.visible = !active;
     splitGroup.visible = active;
-    rail.visible = includeFallbackFrame && active;
+    for (const { mesh } of frames) mesh.visible = active;
     if (!active && !displaced) return;
     displaced = active;
+    if (frame) bendFrame(frames, frame.crush);
     body.updateWorldMatrix(true, false);
     inverse.copy(body.matrixWorld).invert();
     for (const { mesh, tag } of pieces) {

@@ -1,9 +1,9 @@
 import { GAME, storageKey } from '../game.ts';
-import { softenGlints } from './car-glint.ts';
+import { bentGlintCeiling, softenGlints } from './car-glint.ts';
 import { CHASSIS, wheelAt } from '../../sim/chassis.ts';
 import { bodyworkSwitch } from './bodywork.ts';
 import { articulateBody } from './crash-body.ts';
-import { cockpit, corner } from './coupe.ts';
+import { CABIN, cockpit, corner } from './coupe.ts';
 import * as THREE from 'three';
 import type { CarInput, CarState } from '../../sim/car.ts';
 import { createSuspension, resetSuspension, stepSuspension, type RideSample, type WheelFootprint } from '../../sim/suspension.ts';
@@ -212,9 +212,9 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
 
   const body = chassis.getObjectByName('Body');
 
-  const damage = new CarDamage(body ?? chassis);
-  const articulate = body ? articulateBody(body, true, CAR_LOOK.shellHalfLength) : undefined;
-  const pilot = cockpit(chassis);
+  const articulate = body ? articulateBody(body, CAR_LOOK.shellHalfLength) : undefined;
+  const pilot = cockpit(chassis), cabin = chassis.getObjectByName(CABIN);
+  const damage = new CarDamage(...[body, cabin].filter((part) => part !== undefined));
   const corners = wheels.map(wheel => corner(root, axles, wheel.pivot, wheel.spin));
   chassis.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
@@ -245,7 +245,7 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
     Bumper: CLEAR, TipHousing: CLEAR, TipMetal: CLEAR, Soot: CLEAR, Slat: CLEAR,
   };
   for (const material of coated) coat(material, coatUniforms, dressings[material.name] ?? BARE);
-  const setGlintCeiling = softenGlints(materials);
+  const limitGlints = softenGlints(materials);
   for (const material of named('Headlight')) {
     material.emissive.setRGB(1, 0.96, 0.88);
     material.emissiveIntensity = CAR_LOOK.headlightEmissive;
@@ -397,7 +397,7 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
         tuneSunHighlights();
       }
     },
-    setGlintCeiling,
+    setGlintCeiling: (ceiling) => limitGlints(bentGlintCeiling(ceiling, damage.bent)),
     showBody: bodyworkSwitch(root, [beam, ...cones]),
     ...reflections,
     resetRide() {

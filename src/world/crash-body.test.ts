@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { createChassis, strikeBodyAt } from '../../sim/chassis.ts';
+import { CHASSIS, createChassis, strikeBodyAt } from '../../sim/chassis.ts';
 import { CarDamage } from './car-damage.ts';
-import { articulateBody, frontWrecked, isChassisArticulated, panelMotion, splitBody } from './crash-body.ts';
+import { articulateBody, CRASH_FRAME, frontWrecked, isChassisArticulated, panelMotion, splitBody } from './crash-body.ts';
 
 test('detached bodywork stays on the road and the windshield disappears on just the ejected car', () => {
   const body = new THREE.Matrix4().makeTranslation(1, 0, 10);
@@ -19,11 +19,11 @@ test('detached bodywork stays on the road and the windshield disappears on just 
   assert.equal(move(body, 'windshield', createChassis('supercar')).determinant(), 1);
 });
 
-test('newly split panel sets preserve the entire face count and swapping the active car restores its own dents', () => {
+test('the split panels hold every face of the whole body and swapping the active car restores its own dents', () => {
   const g = new THREE.BoxGeometry(1.85, 0.72, 4.45, 10, 5, 24).translate(0, 0.48, 0);
-  const split = splitBody(g, false, 2.27);
-  assert.ok(split.some((s) => s.tag === 'tail'));
-  assert.equal(split.reduce((n, part) => n + (part.geometry.index?.count ?? 0), 0), g.index?.count);
+  const { whole, pieces } = splitBody(g, false, 2.27);
+  assert.ok(pieces.some((s) => s.tag === 'tail'));
+  assert.equal(pieces.reduce((n, piece) => n + (piece.geometry.index?.count ?? 0), 0), whole.index?.count);
   const mesh = new THREE.Mesh(g);
   const visual = new CarDamage(mesh), front = createChassis('supercar'), rear = createChassis('supercar');
   const array = g.getAttribute('position').array;
@@ -94,8 +94,7 @@ test('a trim piece that sits wholly inside one panel moves with that panel and r
 
 test('front nose damage hinges the hood upward to expose the engine bay and detaches it on release', () => {
   const g = new THREE.BoxGeometry(1.85, 0.72, 4.45, 10, 5, 24).translate(0, 0.48, 0);
-  const split = splitBody(g, false, 2.27);
-  assert.ok(split.some((s) => s.tag === 'hood'));
+  assert.ok(splitBody(g, false, 2.27).pieces.some((s) => s.tag === 'hood'));
   const move = panelMotion();
   const body = new THREE.Matrix4();
   const f = createChassis('supercar');
@@ -118,4 +117,66 @@ test('the front counts as wrecked once the bonnet lifts or comes off, not after 
   assert.equal(frontWrecked(car), false);
   car.crush.nose = 0.3;
   assert.equal(frontWrecked(car), true);
+});
+
+const BUMPER = { edge: 1.95, columns: 12, reach: 0.08 } as const;
+
+function cornersOf(mesh: THREE.Mesh): THREE.Vector3[] {
+  const position = mesh.geometry.getAttribute('position');
+  return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
+}
+
+test('the crash frame keeps behind both bumpers from the first knock until they come off', () => {
+  for (const [end, way] of [['nose', 1], ['tail', -1]] as const) for (let crush = 0.02; crush < CHASSIS.release; crush += 0.02) {
+    const body = new THREE.Group(), box = new THREE.BoxGeometry(1.7, 0.2, 0.02, BUMPER.columns, 1, 1).translate(0, 0.35, way * BUMPER.edge);
+    const bumper = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ name: 'Bumper' }));
+    body.add(bumper);
+    const update = articulateBody(body), damage = new CarDamage(body), car = createChassis('supercar');
+    for (let hits = 0; hits < 6; hits++) damage.hit(0, way, 20);
+    car.crush[end] = crush;
+    update(car);
+    body.updateMatrixWorld(true);
+    const skin = cornersOf(bumper), frame: THREE.Vector3[] = [];
+    body.traverseVisible((child) => { if (child instanceof THREE.Mesh && child.material.name === CRASH_FRAME) frame.push(...cornersOf(child)); });
+    assert.ok(frame.length > 0);
+    for (const bar of frame) {
+      const near = skin.filter(({ x }) => Math.abs(x - bar.x) <= BUMPER.reach).map(({ z }) => z * way);
+      assert.ok(near.length > 0 && bar.z * way < Math.min(...near), `${end} at ${crush.toFixed(2)}, ${bar.x.toFixed(2)} m from the middle: frame ${bar.z}, bumper ${near}`);
+    }
+  }
+});
+
+test('the crash frame shows only on a crushed car', () => {
+  const body = new THREE.Group(), update = articulateBody(body), car = createChassis('supercar');
+  const shown = (): number => {
+    let count = 0;
+    body.traverseVisible((child) => { if (child instanceof THREE.Mesh) count++; });
+    return count;
+  };
+  update(car);
+  assert.equal(shown(), 0);
+  car.crush.left = 0.1;
+  update(car);
+  assert.equal(shown(), 3);
+  update(createChassis('supercar'));
+  assert.equal(shown(), 0);
+});
+
+test('a headlamp leaves with the front end in one piece and the vents leave with the bonnet', () => {
+  const lamp = new THREE.BoxGeometry(0.36, 0.2, 0.38).translate(0.7, 0.57, 1.95), vent = new THREE.BoxGeometry(0.05, 0.05, 0.55).translate(0.36, 0.7, 1.65);
+  assert.deepEqual(splitBody(lamp, false, 2.27).pieces.map(({ tag }) => tag), ['nose']);
+  assert.deepEqual(splitBody(vent, false, 2.27).pieces.map(({ tag }) => tag), ['hood']);
+});
+
+test('a part with two materials, which the loader wraps in a group, comes off with its panel', () => {
+  const body = new THREE.Group(), pair = new THREE.Group();
+  const paint = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, 0.1).translate(0, 0.4, 2), new THREE.MeshStandardMaterial({ name: 'Paint' }));
+  const badge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.02).translate(0, 0.45, 2.06), new THREE.MeshStandardMaterial({ name: 'Accent' }));
+  body.add(pair.add(paint, badge));
+  const update = articulateBody(body), car = createChassis('supercar');
+  car.crush.nose = CHASSIS.release;
+  car.debris.nose = { x: 9, y: 1, z: 0, vx: 0, vz: 0, yaw: 0, age: 0 };
+  update(car);
+  body.updateMatrixWorld(true);
+  for (const part of [paint, badge]) assert.ok(new THREE.Box3().setFromObject(part, true).min.x > 5);
 });
