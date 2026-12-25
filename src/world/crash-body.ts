@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CHASSIS, type Chassis, type Panel } from '../../sim/chassis.ts';
 import { DT } from '../../sim/clock.ts';
 import { clamp } from '../../sim/math.ts';
+import { PanelRest, REST, restingRise } from './panel-rest.ts';
 import { cutMesh, type Cut, type CutMesh, type CutSection } from './panel-cut.ts';
 
 export type Section = Panel | 'hood' | 'windshield' | 'fixed';
@@ -10,7 +11,8 @@ const TRIM = {
   tailEnd: 0.75, edge: 0.745, sill: 0.31, upper: 0.63, sideTop: 0.88,
   hoodMinZ: 1.32, hoodMaxZ: 2, hoodMinY: 0.6, hoodMaxX: 0.46, hoodHingeY: 0.84, hoodHingeZ: 1.32,
   hoodCrushStart: 0.14, hoodMaxPitch: 0.92, hoodLift: 0.08,
-  height: 0.39, sag: 0.23, tilt: 0.14, trail: 0.08, flare: 0.26, crease: 0.1,
+  height: 0.39, sag: 0.12, tilt: 0.07, trail: 0.08, flare: 0.26, crease: 0.1, roadClear: 0.03,
+  sideHinge: 0.86, sideSag: 0.03, sideFlare: 0.04, sideSwing: 0.42, sideDroop: 0.1, sideTurn: 0.05,
   noseEnd: 0.74, noseTop: 0.9, sideFrom: -1.03, sideTo: -0.29, bars: 10, retreat: 0.3,
   rail: 0x282830, low: 0.235, width: 0.58, railLength: 3.38, crossbar: 1.58, beam: 1.7, brace: 1.54, braceWidth: 1.16,
 } as const;
@@ -61,7 +63,8 @@ function crashFrame(): { section: FrameSection; mesh: THREE.Mesh }[] {
   });
 }
 
-export const splitBody = (geometry: THREE.BufferGeometry, glass: boolean, length: number): CutMesh<Section> => cutMesh(geometry, glass ? WINDSHIELD : bodySections(length), 'fixed');
+export const splitBody = (geometry: THREE.BufferGeometry, glass: boolean, length: number, cowl = false): CutMesh<Section> =>
+  cutMesh(geometry, glass ? WINDSHIELD : bodySections(length).filter(({ tag }) => !cowl || tag !== 'hood'), 'fixed');
 
 function bendFrame(frames: readonly { section: FrameSection; mesh: THREE.Mesh }[], crush: Chassis['crush']): void {
   const nose = crush.nose * TRIM.retreat, tail = crush.tail * TRIM.retreat;
@@ -117,8 +120,8 @@ export function panelMotion() {
     const side = tag === 'left' || tag === 'right', sign = tag === 'left' || tag === 'nose' ? 1 : -1;
     const d = clamp((damage - CHASSIS.drag) / (CHASSIS.release - CHASSIS.drag), 0, 1);
     const anchor = frame.kind === 'supercar' ? 2.05 : 2.22;
-    centre.set(side ? sign * 0.86 : 0, side ? 0.58 : TRIM.height, side ? -0.66 : sign * anchor);
     const loose = frame.debris[tag];
+    centre.set(side ? sign * 0.86 : 0, side ? (loose ? 0.58 : TRIM.sideHinge) : TRIM.height, side ? -0.66 : sign * anchor);
     if (loose) {
       if (loose.age >= CHASSIS.debrisLife) return hidden;
       const back = Math.min(loose.age, DT * (1 - clamp(alpha, 0, 1)));
@@ -136,13 +139,13 @@ export function panelMotion() {
       ));
       scale.set(1, 1, 1);
     } else {
-      const sag = d * (side ? 0.36 : TRIM.sag);
       shifted.copy(centre);
-      shifted.y -= sag;
-      if (side) shifted.x += sign * (TRIM.flare * d - TRIM.crease * damage);
-      else shifted.z += sign * (TRIM.flare * d - CHASSIS.buckleTravel * damage);
-      shifted.z -= d * TRIM.trail;
-      rotation.setFromEuler(euler.set(side ? -d * 0.38 : damage * sign * 0.22, d * sign * 0.17, sign * d * TRIM.tilt));
+      shifted.y -= d * (side ? TRIM.sideSag : TRIM.sag);
+      if (side) shifted.x += sign * (TRIM.sideFlare * d - TRIM.crease * damage);
+      else shifted.z += sign * (TRIM.flare * d - CHASSIS.buckleTravel * damage) - d * TRIM.trail;
+      if (side) euler.set(-d * TRIM.sideDroop, d * sign * TRIM.sideTurn, sign * d * TRIM.sideSwing);
+      else euler.set(damage * sign * 0.22, d * sign * 0.17, sign * d * TRIM.tilt);
+      rotation.setFromEuler(euler);
       scale.set(1 - (side ? damage * 0.16 : 0), 1, 1 - (side ? 0 : damage * 0.34));
     }
     delta.compose(shifted, rotation, scale).multiply(atRest.makeTranslation(-centre.x, -centre.y, -centre.z));
@@ -160,7 +163,7 @@ export function isChassisArticulated(frame: Chassis | undefined): boolean {
 
 export const frontWrecked = (frame: Chassis | undefined): boolean => frame !== undefined && (frame.crush.nose > TRIM.hoodCrushStart || Boolean(frame.debris.nose || frame.debris.hood));
 
-export function articulateBody(body: THREE.Object3D, bodyLength = 2.27) {
+export function articulateBody(body: THREE.Object3D, bodyLength = 2.27, stand: THREE.Object3D = body) {
   const pieces: { tag: Section; mesh: THREE.Mesh }[] = [], frames = crashFrame();
   const intactGroup = new THREE.Group();
   intactGroup.name = 'IntactBody';
@@ -177,7 +180,7 @@ export function articulateBody(body: THREE.Object3D, bodyLength = 2.27) {
       pieces.push({ tag: 'hood', mesh: child });
       continue;
     }
-    const cut = splitBody(child.geometry, materialName(child) === 'Glass', bodyLength), [only] = cut.pieces;
+    const cut = splitBody(child.geometry, materialName(child) === 'Glass', bodyLength, materialName(child) === 'PanelGap'), [only] = cut.pieces;
     if (cut.pieces.length === 1 && only) {
       if (only.tag !== 'fixed') { child.matrixAutoUpdate = false; pieces.push({ tag: only.tag, mesh: child }); }
       continue;
@@ -191,9 +194,28 @@ export function articulateBody(body: THREE.Object3D, bodyLength = 2.27) {
       if (tag !== 'fixed') { mesh.matrixAutoUpdate = false; pieces.push({ tag, mesh }); }
     }
   }
-  const motion = panelMotion(), inverse = new THREE.Matrix4(), identity = new THREE.Matrix4();
+  const sections = [...new Set(pieces.map(({ tag }) => tag))].map((tag) => {
+    const meshes = pieces.filter((piece) => piece.tag === tag).map(({ mesh }) => mesh);
+    return { tag, meshes, rest: new PanelRest(meshes) };
+  });
+  const motion = panelMotion(), inverse = new THREE.Matrix4(), identity = new THREE.Matrix4(), seat = new THREE.Matrix4();
+  const pose = new THREE.Matrix4(), shift = new THREE.Matrix4(), onRoad = new THREE.Matrix4();
+  const place = (tag: Section, rest: PanelRest, frame: Chassis | undefined, alpha: number, road: number): THREE.Matrix4 => {
+    pose.copy(motion(identity, tag, frame, alpha));
+    if (!frame || tag === 'windshield' || tag === 'fixed') return pose;
+    const loose = frame.debris[tag];
+    if (loose) {
+      if (loose.age >= CHASSIS.debrisLife) return pose;
+      const drop = loose.y - (loose.groundY ?? 0) - CHASSIS.debrisGroundClear;
+      if (drop < REST.reach) pose.premultiply(shift.makeTranslation(0, restingRise(drop, CHASSIS.debrisGroundClear, rest.lowest(pose) - loose.y), 0));
+      return pose.premultiply(inverse);
+    }
+    if (tag === 'hood' || !frame.crush[tag]) return pose;
+    const rise = Math.max(0, road + TRIM.roadClear - rest.lowest(onRoad.multiplyMatrices(seat, pose))), { elements } = seat;
+    return rise > 0 ? pose.premultiply(shift.makeTranslation((elements[1] ?? 0) * rise, (elements[5] ?? 0) * rise, (elements[9] ?? 0) * rise)) : pose;
+  };
   let displaced = false;
-  return (frame: Chassis | undefined, alpha = 1) => {
+  return (frame: Chassis | undefined, alpha = 1, road = 0) => {
     const active = isChassisArticulated(frame);
     intactGroup.visible = !active;
     splitGroup.visible = active;
@@ -203,11 +225,13 @@ export function articulateBody(body: THREE.Object3D, bodyLength = 2.27) {
     if (frame) bendFrame(frames, frame.crush);
     body.updateWorldMatrix(true, false);
     inverse.copy(body.matrixWorld).invert();
-    for (const { mesh, tag } of pieces) {
-      const transform = motion(identity, tag, frame, alpha);
-      if (tag !== 'windshield' && tag !== 'fixed' && frame?.debris[tag]) mesh.matrix.multiplyMatrices(inverse, transform);
-      else mesh.matrix.copy(transform);
-      mesh.matrixWorldNeedsUpdate = true;
+    seat.copy(stand.matrixWorld).invert().multiply(body.matrixWorld);
+    for (const { tag, meshes, rest } of sections) {
+      const placed = place(tag, rest, frame, alpha, road);
+      for (const mesh of meshes) {
+        mesh.matrix.copy(placed);
+        mesh.matrixWorldNeedsUpdate = true;
+      }
     }
   };
 }

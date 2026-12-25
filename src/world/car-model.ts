@@ -212,7 +212,7 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
 
   const body = chassis.getObjectByName('Body');
 
-  const articulate = body ? articulateBody(body, CAR_LOOK.shellHalfLength) : undefined;
+  const articulate = body ? articulateBody(body, CAR_LOOK.shellHalfLength, root) : undefined;
   const pilot = cockpit(chassis), cabin = chassis.getObjectByName(CABIN);
   const damage = new CarDamage(...[body, cabin].filter((part) => part !== undefined));
   const corners = wheels.map(wheel => corner(root, axles, wheel.pivot, wheel.spin));
@@ -446,7 +446,8 @@ export async function loadCar(initialPaintId: string | null): Promise<CarVisual>
       chassis.position.y = suspension.heave.x - settled * CHASSIS.sink / 4;
       chassis.rotation.z -= tilt * CHASSIS.sink / 4;
       damage.bind(car.structure);
-      articulate?.(car.structure);
+      coatUniforms.uCarBent.value = damage.bent;
+      articulate?.(car.structure, 1, ride ? Math.max(...ride.offsets) : 0);
       chassis.updateMatrix();
       exhausts.forEach((point, index) => {
         const outlet = outlets[index];

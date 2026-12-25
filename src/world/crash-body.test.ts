@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { CHASSIS, createChassis, strikeBodyAt } from '../../sim/chassis.ts';
+import { CHASSIS, createChassis, PANELS, strikeBodyAt } from '../../sim/chassis.ts';
 import { CarDamage } from './car-damage.ts';
 import { articulateBody, CRASH_FRAME, frontWrecked, isChassisArticulated, panelMotion, splitBody } from './crash-body.ts';
 
@@ -75,7 +75,7 @@ test('articulateBody renders the intact mesh while undamaged and switches to spl
 
 test('a trim piece that sits wholly inside one panel moves with that panel and returns when the car is whole', () => {
   const body = new THREE.Group();
-  const bumper = new THREE.BoxGeometry(1.85, 0.72, 4.45, 10, 5, 24).translate(0, 0.48, 0);
+  const bumper = new THREE.BoxGeometry(1.85, 0.52, 4.45, 10, 5, 24).translate(0, 0.58, 0);
   body.add(new THREE.Mesh(bumper, new THREE.MeshStandardMaterial({ name: 'Paint' })));
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.02).translate(0, 0.4, 2.2), new THREE.MeshStandardMaterial({ name: 'Plate' }));
   body.add(plate);
@@ -179,4 +179,83 @@ test('a part with two materials, which the loader wraps in a group, comes off wi
   update(car);
   body.updateMatrixWorld(true);
   for (const part of [paint, badge]) assert.ok(new THREE.Box3().setFromObject(part, true).min.x > 5);
+});
+
+test('the dark strip at the foot of the windscreen stays on the car when the bonnet opens or leaves', () => {
+  const body = new THREE.Group(), strip = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1, 12, 1, 8).translate(0, 0.8, 1.04), new THREE.MeshStandardMaterial({ name: 'PanelGap' }));
+  body.add(strip, new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.04, 0.9, 8, 1, 8).translate(0, 0.8, 1.77), new THREE.MeshStandardMaterial({ name: 'Paint' })));
+  const update = articulateBody(body), car = createChassis('supercar');
+  car.crush.nose = 0.6;
+  update(car);
+  const fillers: THREE.Mesh[] = [];
+  body.traverseVisible((child) => { if (child instanceof THREE.Mesh && child.material.name === 'PanelGap') fillers.push(child); });
+  assert.ok(fillers.length > 0);
+  for (const filler of fillers) assert.ok(filler.matrix.equals(new THREE.Matrix4()));
+});
+
+const SHELL = { x: 1.05, low: 0.12, high: 0.88, z: 2.27 } as const;
+const HIT = { nose: [0, 1], tail: [0, -1], left: [1, 0], right: [-1, 0] } as const;
+
+function shell(): { readonly body: THREE.Group; readonly paint: THREE.Mesh } {
+  const body = new THREE.Group(), height = SHELL.high - SHELL.low;
+  const box = new THREE.BoxGeometry(SHELL.x * 2, height, SHELL.z * 2, 16, 6, 36).translate(0, SHELL.low + height / 2, 0);
+  const paint = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ name: 'Paint' }));
+  body.add(paint);
+  return { body, paint };
+}
+
+function movedPanels(body: THREE.Object3D): THREE.Vector3[] {
+  body.updateMatrixWorld(true);
+  const corners: THREE.Vector3[] = [], still = new THREE.Matrix4();
+  body.traverseVisible((child) => {
+    if (!(child instanceof THREE.Mesh) || child.material.name === CRASH_FRAME || child.matrix.equals(still)) return;
+    const geometry: THREE.BufferGeometry = child.geometry, position = geometry.getAttribute('position'), used = new Set(geometry.index?.array ?? []);
+    for (const corner of used) corners.push(new THREE.Vector3().fromBufferAttribute(position, corner).applyMatrix4(child.matrixWorld));
+  });
+  return corners;
+}
+
+test('a hanging panel never reaches the road, also on a car that sits low or beside a kerb', () => {
+  for (const part of PANELS) for (const [sunk, kerb] of [[0, 0], [0.08, 0], [0, 0.07]] as const) for (let crush = 0.44; crush < CHASSIS.release; crush += 0.04) {
+    const { body } = shell(), root = new THREE.Group(), update = articulateBody(body, SHELL.z, root), damage = new CarDamage(body), car = createChassis('supercar');
+    root.add(body);
+    root.position.y = 12;
+    root.rotation.x = 0.1;
+    body.position.y = -sunk;
+    for (let hits = 0; hits < 5; hits++) damage.hit(HIT[part][0], HIT[part][1], 17);
+    car.crush[part] = crush;
+    update(car, 1, kerb);
+    const lowest = Math.min(...movedPanels(body).map((corner) => root.worldToLocal(corner).y));
+    assert.ok(lowest > kerb, `${part} at ${crush.toFixed(2)}, ${sunk} m lower, kerb ${kerb}: ${lowest}`);
+  }
+});
+
+test('a hanging side panel stays at its hole: not back over the wheel, not a door width away', () => {
+  for (const part of ['left', 'right'] as const) {
+    const { body } = shell(), update = articulateBody(body, SHELL.z), car = createChassis('supercar');
+    car.crush[part] = 0.01;
+    update(car);
+    const start = Math.min(...movedPanels(body).map(({ z }) => z));
+    for (let crush = 0.44; crush < CHASSIS.release; crush += 0.04) {
+      car.crush[part] = crush;
+      update(car);
+      const corners = movedPanels(body);
+      assert.ok(Math.min(...corners.map(({ z }) => z)) > start - 0.03, `${part} at ${crush.toFixed(2)}`);
+      assert.ok(Math.max(...corners.map(({ x }) => Math.abs(x))) < SHELL.x + 0.25, `${part} at ${crush.toFixed(2)}`);
+      assert.ok(Math.max(...corners.map(({ y }) => y)) > SHELL.high - 0.12, `${part} at ${crush.toFixed(2)}`);
+    }
+  }
+});
+
+test('a part that came off lies on the road and does not sink in', () => {
+  for (const part of [...PANELS, 'hood'] as const) for (const ground of [0, 7]) for (const [pitch, roll] of [[0, 0], [Math.PI, 0.1], [0.4, 2.2], [0, Math.PI / 2]] as const) {
+    const { body } = shell(), update = articulateBody(body, SHELL.z), car = createChassis('supercar');
+    car.crush.nose = car.crush.tail = car.crush.left = car.crush.right = CHASSIS.release;
+    car.debris.nose = { x: 90, y: 90, z: 0, vx: 0, vz: 0, yaw: 0, age: 1 };
+    for (const other of ['tail', 'left', 'right', 'hood'] as const) car.debris[other] = { ...car.debris.nose };
+    car.debris[part] = { x: 3, y: ground + CHASSIS.debrisGroundClear, z: 1, vx: 0, vy: 0, vz: 0, pitch, yaw: 0.7, roll, groundY: ground, age: 2 };
+    update(car);
+    const lowest = Math.min(...movedPanels(body).filter(({ x }) => Math.abs(x) < 20).map(({ y }) => y));
+    assert.ok(Math.abs(lowest - ground) < 0.02, `${part}, pitch ${pitch}, roll ${roll}: ${lowest - ground}`);
+  }
 });

@@ -13,16 +13,21 @@ export const CHASSIS = {
   debrisAirDrag: 0.32, debrisGroundDrag: 2.8, debrisAngularDrag: 2.4,
   debrisGroundClear: 0.16,
   hoodSpawnY: 0.92, hoodSpawnZ: 1.25, hoodLiftSpeed: 6.2, hoodSpeedLift: 0.14,
-  hoodBackBase: 2.2, hoodBackShare: 0.24, hoodSideDrift: 0.95,
+  hoodBackBase: 2.2, hoodBackShare: 0.24, hoodSideDrift: 2,
   hoodPitchSpin: 5.4, hoodYawSpin: 1.8, hoodRollSpin: 2.2,
   panelSpawnY: 0.44, panelLiftSpeed: 3.4, panelSpeedLift: 0.09,
   panelPitchSpin: 3.2, panelRollSpin: 2.6,
   spinShare: 0.46, maxRotation: 2.95,
+  clearSpeed: 5, clearRising: 2.5, clearRolling: 3,
 } as const;
 
 export type Panel = 'nose' | 'tail' | 'left' | 'right';
 export type DebrisPart = Panel | 'hood';
 export const PANELS: readonly Panel[] = ['nose', 'tail', 'left', 'right'];
+
+const LYING: Readonly<Record<DebrisPart, { readonly across: number; readonly along: number }>> = {
+  nose: { across: 1.06, along: 0.55 }, tail: { across: 1.06, along: 0.61 }, left: { across: 0.3, along: 0.45 }, right: { across: 0.3, along: 0.45 }, hood: { across: 0.84, along: 0.46 },
+};
 
 export interface Fragment {
   x: number;
@@ -38,6 +43,7 @@ export interface Fragment {
   vYaw?: number;
   vRoll?: number;
   groundY?: number;
+  trackIndex?: number;
   age: number;
 }
 
@@ -94,7 +100,7 @@ export function strikeBodyAt(f: Chassis, x: number, y: number, z: number, damage
   record(f, x, z, damage, true);
 }
 
-function stepFragment(piece: Fragment, dt: number, fallbackGround: number, flatTargetRoll: number, groundAt?: (x: number, z: number) => number): void {
+function stepFragment(piece: Fragment, dt: number, fallbackGround: number, flatTargetRoll: number, groundAt?: (piece: Fragment) => number): void {
   if (piece.age >= CHASSIS.debrisLife) return;
   piece.age += dt;
   const airDrag = M.exp(-CHASSIS.debrisAirDrag * dt);
@@ -104,7 +110,7 @@ function stepFragment(piece: Fragment, dt: number, fallbackGround: number, flatT
   piece.x += piece.vx * dt;
   piece.y += vy * dt;
   piece.z += piece.vz * dt;
-  const groundY = groundAt ? groundAt(piece.x, piece.z) : fallbackGround;
+  const groundY = groundAt ? groundAt(piece) : fallbackGround;
   const floorY = groundY + CHASSIS.debrisGroundClear;
   let pitch = (piece.pitch ?? 0) + (piece.vPitch ?? 0) * dt;
   let yaw = piece.yaw + (piece.vYaw ?? 0) * dt;
@@ -147,7 +153,29 @@ function stepFragment(piece: Fragment, dt: number, fallbackGround: number, flatT
   piece.groundY = groundY;
 }
 
-export function stepChassis(f: Chassis, speed: number, dt: number, car: CarState, ground: number, rolling = true, carY = ground, groundAt?: (x: number, z: number) => number) {
+function insideCar(piece: Fragment, part: DebrisPart, car: Pick<CarState, 'x' | 'z' | 'yaw'>, kind: VehicleKind): { readonly across: number; readonly along: number; readonly x: number; readonly z: number } {
+  const c = M.cos(car.yaw), s = M.sin(car.yaw), dx = piece.x - car.x, dz = piece.z - car.z, x = dx * c - dz * s, z = dz * c + dx * s;
+  const { halfWidth, halfLength } = VEHICLES[kind], { across, along } = LYING[part], turned = piece.yaw - car.yaw, straight = Math.abs(M.cos(turned)), crossed = Math.abs(M.sin(turned));
+  return { across: halfWidth + straight * across + crossed * along - Math.abs(x), along: halfLength + straight * along + crossed * across - Math.abs(z), x, z };
+}
+
+function pushClear(piece: Fragment, part: DebrisPart, car: CarState, kind: VehicleKind, dt: number): void {
+  if ((piece.vy ?? 0) > CHASSIS.clearRising) return;
+  const { across, along, x, z } = insideCar(piece, part, car, kind);
+  if (across <= 0 || along <= 0) return;
+  const c = M.cos(car.yaw), s = M.sin(car.yaw), reach = (CHASSIS.clearSpeed + M.hypot(piece.vx - car.vx, piece.vz - car.vz)) * dt;
+  if (across <= along || Math.abs(car.forwardSpeed) > CHASSIS.clearRolling) {
+    const move = Math.min(across, reach) * (x < 0 ? -1 : 1);
+    piece.x += move * c;
+    piece.z -= move * s;
+  } else {
+    const move = Math.min(along, reach) * (z < 0 ? -1 : 1);
+    piece.x += move * s;
+    piece.z += move * c;
+  }
+}
+
+export function stepChassis(f: Chassis, speed: number, dt: number, car: CarState, ground: number, rolling = true, carY = ground, groundAt?: (piece: Fragment) => number) {
   let drag = 0, pull = 0;
   for (const w of f.wheels) {
     if (w.punctured) w.pressure = Math.max(0, w.pressure - dt * CHASSIS.pressureLoss);
@@ -184,6 +212,7 @@ export function stepChassis(f: Chassis, speed: number, dt: number, car: CarState
       age: 0,
     };
     stepFragment(piece, dt, ground, side ? Math.PI * 0.5 : 0, groundAt);
+    if (piece.age < CHASSIS.debrisLife) pushClear(piece, part, car, f.kind, dt);
     if (part === 'nose') {
       const hood = f.debris.hood ??= {
         x: car.x + s * CHASSIS.hoodSpawnZ,
@@ -202,6 +231,7 @@ export function stepChassis(f: Chassis, speed: number, dt: number, car: CarState
         age: 0,
       };
       stepFragment(hood, dt, ground, 0, groundAt);
+      if (hood.age < CHASSIS.debrisLife) pushClear(hood, 'hood', car, f.kind, dt);
     }
   }
   if (!rolling || speed < CHASSIS.freeSpeed || !drag) return;

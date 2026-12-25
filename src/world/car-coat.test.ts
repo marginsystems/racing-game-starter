@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { BARE, coat, coatFragment, coatLights, coatVertex, createCoatUniforms, restBody } from './car-coat.ts';
+import { createPaintShop } from './car-paint.ts';
 
 const { vertexShader, fragmentShader } = THREE.ShaderLib.physical;
 
@@ -44,4 +45,14 @@ test('the art stays where it was printed when a panel is dented', () => {
   geometry.getAttribute('position').setX(0, 9);
   assert.equal(geometry.getAttribute('aRest').getX(0), before);
   assert.equal(geometry.getAttribute('_ao').getX(0), 1);
+});
+
+test('on a bent car the back of a painted face is dark and has no lacquer, and only where it is asked for', () => {
+  const painted = coatFragment(fragmentShader, { ...BARE, back: true }), plain = coatFragment(fragmentShader, BARE);
+  assert.match(painted, /if \(faceDirection < 0\.0\) \{\s*diffuseColor\.rgb = mix\(diffuseColor\.rgb, vec3\(0\.03\), uCarBent\);/);
+  assert.match(painted, /if \(faceDirection < 0\.0\) material\.clearcoat \*= 1\.0 - uCarBent;/);
+  assert.ok(painted.indexOf('#include <normal_fragment_begin>') < painted.indexOf('faceDirection < 0.0'));
+  assert.doesNotMatch(plain, /faceDirection/);
+  assert.equal(createCoatUniforms().uCarBent.value, 0);
+  assert.equal(createPaintShop(null).dressing.back, true);
 });

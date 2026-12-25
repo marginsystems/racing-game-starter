@@ -54,7 +54,7 @@ export interface PaintShop {
 export function createPaintShop(marks: THREE.Texture | null): PaintShop {
   const wrap = createWrapUniforms(), stamps = createMarkUniforms(marks);
   return {
-    dressing: { key: 'paint', declare: `${wrapGlsl()}\n${MARKS_GLSL}\n${FLAKE_GLSL}`, surface: SURFACE, uniforms: { ...wrap, ...stamps }, spill: true },
+    dressing: { key: 'paint', declare: `${wrapGlsl()}\n${MARKS_GLSL}\n${FLAKE_GLSL}`, surface: SURFACE, uniforms: { ...wrap, ...stamps }, spill: true, back: true },
     spray(paint) {
       const livery = paint.livery ? LIVERIES[paint.livery] : null;
       loadWrap(wrap, livery, { colour: paint.colour, metalness: paint.metalness, roughness: paint.roughness, tone: 0 });

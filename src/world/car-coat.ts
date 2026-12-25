@@ -7,6 +7,7 @@ export const COAT = {
   lamp: { from: [0.46, 0.8, -1.98], to: [0.88, 0.8, -1.8], colour: [1, 0.05, 0.022], strength: 0.05, soft: 0.012 },
   brakeGain: 2.6,
   dayShare: 0.25,
+  back: { shade: 0.03, roughness: 0.85 },
   street: { height: 6.2, side: 4.6, spacing: 26, reach: 2.6, width: 0.9, colour: [1, 0.74, 0.46], strength: 2.2 },
 } as const;
 
@@ -17,9 +18,10 @@ export interface CoatUniforms {
   readonly uCarNight: THREE.IUniform<number>;
   readonly uCarBrake: THREE.IUniform<number>;
   readonly uCarTravel: THREE.IUniform<number>;
+  readonly uCarBent: THREE.IUniform<number>;
 }
 
-export const createCoatUniforms = (): CoatUniforms => ({ uCarNight: { value: 0 }, uCarBrake: { value: 0 }, uCarTravel: { value: 0 } });
+export const createCoatUniforms = (): CoatUniforms => ({ uCarNight: { value: 0 }, uCarBrake: { value: 0 }, uCarTravel: { value: 0 }, uCarBent: { value: 0 } });
 
 const VERTEX_DECLARE = `
 attribute vec3 aRest;
@@ -43,6 +45,7 @@ varying float vShade;
 uniform float uCarNight;
 uniform float uCarBrake;
 uniform float uCarTravel;
+uniform float uCarBent;
 vec3 lampSpill(vec3 p, vec3 way){
   vec3 here = vec3(abs(p.x), p.yz), facing = vec3(way.x * sign(p.x), way.yz);
   vec3 from = ${vec3(COAT.lamp.from)}, along = ${vec3(COAT.lamp.to)} - from;
@@ -82,17 +85,25 @@ vec3 bodyLamps = streetLamps(vRest, reflect(-normalize(vRestView), bodyWay)) * v
 #endif`;
 }
 
+const BACK_SURFACE = `
+if (faceDirection < 0.0) {
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${glsl(COAT.back.shade)}), uCarBent);
+  metalnessFactor *= 1.0 - uCarBent;
+  roughnessFactor = mix(roughnessFactor, ${glsl(COAT.back.roughness)}, uCarBent);
+}`;
+const BACK_COAT = '\n  if (faceDirection < 0.0) material.clearcoat *= 1.0 - uCarBent;';
+
 export function coatVertex(source: string): string {
   return swap(swap(source, '#include <common>', `#include <common>\n${VERTEX_DECLARE}`), '#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_BODY}`);
 }
 
-export function coatFragment(source: string, { declare, surface, spill }: Dressing): string {
+export function coatFragment(source: string, { declare, surface, spill, back = false }: Dressing): string {
   let next = swap(source, '#include <common>', `#include <common>\n${FRAGMENT_DECLARE}\n${declare}`);
-  next = swap(next, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${surface}${spill ? '\ntotalEmissiveRadiance += diffuseColor.rgb * lampSpill(vRest, normalize(vRestNormal)) * vShade;' : ''}`);
+  next = swap(next, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${surface}${back ? BACK_SURFACE : ''}${spill ? '\ntotalEmissiveRadiance += diffuseColor.rgb * lampSpill(vRest, normalize(vRestNormal)) * vShade;' : ''}`);
   next = swap(next, '#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 material.specularF90 *= ${glsl(COAT.baseGraze)};
 #ifdef USE_CLEARCOAT
-  material.clearcoatF90 = ${glsl(COAT.graze)};
+  material.clearcoatF90 = ${glsl(COAT.graze)};${back ? BACK_COAT : ''}
 #endif`);
   return swap(next, '#include <lights_fragment_maps>', coatLights(THREE.ShaderChunk.lights_fragment_maps));
 }
@@ -103,6 +114,7 @@ export interface Dressing {
   readonly surface: string;
   readonly uniforms: Readonly<Record<string, THREE.IUniform>>;
   readonly spill: boolean;
+  readonly back?: boolean;
 }
 
 export const BARE: Dressing = { key: 'bare', declare: '', surface: '', uniforms: {}, spill: true };

@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCar, IDLE_INPUT, moveAlongTrack } from '../car.ts';
+import { CHASSIS } from '../chassis.ts';
 import { MIRAGE_COAST, STATION } from '../mirage/course.ts';
 import { buildTrack, MIDNIGHT_LOOP, sampleAt } from '../track.ts';
+import { wheelSurface } from '../track-surface.ts';
 import { createCircuitDrive, raceDrive } from './race.ts';
 import { STOCK_CAR } from './garage.ts';
 import { finishCarStep } from './drive.ts';
@@ -171,6 +173,24 @@ test('a car that meets the rail in flight keeps the pull back to the middle of t
     }
     assert.ok(met);
     assert.ok(outward > 1 && drive.ride.guided < outward - 0.05, `${outward} to ${drive.ride.guided}`);
+  } finally {
+    drive.dispose();
+  }
+});
+
+test('on a road that climbs, a part that came off lies on that road', async () => {
+  const track = buildTrack(MIRAGE_COAST), car = createCar(track), drive = await createCircuitDrive(track), index = track.samples.findIndex((sample) => (track.relief?.base(sample.s) ?? 0) > 5), at = sampleAt(track, index);
+  assert.ok(index >= 0);
+  try {
+    Object.assign(car, { x: at.x, z: at.z, trackIndex: index, vx: 0, vz: 0, yaw: Math.atan2(at.tx, at.tz) });
+    drive.reset(car);
+    const { structure } = car;
+    assert.ok(structure);
+    structure.crush.nose = CHASSIS.release;
+    for (let i = 0; i < 360; i++) drive.step(car, IDLE_INPUT, track, 1 / 120, 0);
+    const parts = Object.values(structure.debris);
+    assert.equal(parts.length, 2);
+    for (const { x, y, z, trackIndex = 0 } of parts) assert.ok(Math.abs(y - CHASSIS.debrisGroundClear - wheelSurface(track, trackIndex, x, z)) < 0.05);
   } finally {
     drive.dispose();
   }

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export const GLINT = { open: 1e6, least: 0.01, bent: 4 } as const;
+export const GLINT = { open: 1e6, least: 0.01, bent: 2 } as const;
 
 const TARGET = '#include <lights_fragment_end>';
 

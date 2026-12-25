@@ -6,7 +6,7 @@ import { groundedDownforceImpulse, quatFromEulerYXZ, quatToEulerYXZ, rotateVecBy
 import { followTrack, moveAlongTrack, type CarState, type CarInput } from '../car.ts';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../math.ts';
 import { guideAlongRails, launch, rescueAt, type Flight } from '../relief.ts';
-import { sampleAt, type Track } from '../track.ts';
+import { locate, sampleAt, type Track } from '../track.ts';
 import { CAR, COASTING, strikeCar, driveCar, finishCarStep } from './drive.ts';
 import { STOCK_CAR, STOCK_POWER, carSetup, type CarPower, type CarSetup } from './garage.ts';
 
@@ -99,7 +99,10 @@ export async function createCircuitDrive(track: Track, power: CarPower = STOCK_P
     const frame = car.structure ??= createChassis('supercar');
     frame.speedBefore = car.wallContact ? Math.max(car.forwardSpeed, frame.speedBefore) : car.forwardSpeed;
     const vx = car.vx, vz = car.vz, rate = car.yawRate;
-    stepChassis(frame, car.speed, dt, car, 0, true, body.translation().y);
+    stepChassis(frame, car.speed, dt, car, 0, true, body.translation().y, (piece) => {
+      piece.trackIndex = locate(circuit, piece.x, piece.z, piece.trackIndex ?? car.trackIndex).index;
+      return wheelSurface(circuit, piece.trackIndex, piece.x, piece.z);
+    });
     if (vx !== car.vx || vz !== car.vz) body.setLinvel({ x: car.vx, y: body.linvel().y, z: car.vz }, true);
     if (rate !== car.yawRate) {
       const av = body.angvel();
